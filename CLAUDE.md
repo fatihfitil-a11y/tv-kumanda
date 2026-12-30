@@ -32,6 +32,6 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
 
 ## Durum
-- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), ekran kilidinden sonra çalışmaya devam etme (sürüm 7'de yine "Kumanda durdu" göründü, sürüm 8 denenmeli).
+- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi).
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).
