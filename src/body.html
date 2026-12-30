@@ -1,0 +1,256 @@
+/* tema */
+:root{
+  --bg:light-dark(#F2F4F8,#0F1320); --surface:light-dark(#FFFFFF,#171C2C); --well:light-dark(#F2F4F8,#0F1320);
+  --ink:light-dark(#1B2440,#E6E9F2); --muted:light-dark(#566079,#9AA3BD); --line:light-dark(#DCE1EC,#2A3146); --line-strong:light-dark(#7F8AA6,#6B7695);
+  --accent:light-dark(#2A44B8,#93A5FF); --accent-soft:light-dark(#E6EAFA,#232B4D); --on-accent:light-dark(#FFFFFF,#0F1320);
+  --ok:light-dark(#1E7A4E,#5CC98E); --ok-soft:light-dark(#E2F3EA,#173326); --warn:light-dark(#8A4F08,#E8B560); --warn-soft:light-dark(#FBEFD9,#3A2E17);
+  --bad:light-dark(#B3261E,#FF8A80); --bad-soft:light-dark(#FBE4E2,#47201E);
+}
+/* sayfa */
+body{padding-block:var(--space-12) var(--space-12);padding-inline:max(var(--gutter),env(safe-area-inset-left,0px)) max(var(--gutter),env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--col-field);margin:0 auto;display:flex;flex-direction:column;gap:var(--space-16)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:start;gap:var(--space-4) var(--space-8)}
+h1{font:700 var(--text-title) var(--font)}
+.head h1{align-self:center}
+h2{font:600 var(--text-section) var(--font)}
+.meta{font:400 var(--text-secondary) var(--font);color:var(--muted)}
+.state{grid-column:1/-1;min-height:var(--space-40)}
+.state.bad{color:var(--bad)}
+.card{background:var(--surface);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);padding:var(--space-16)}
+.group{display:flex;flex-direction:column;gap:var(--space-8)}
+svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none}
+/* tuslar */
+.btn,.key{border:0;background:var(--accent-soft);color:var(--accent);font:600 var(--text-secondary) var(--font);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.btn{min-height:var(--size-control);padding:var(--space-4) var(--space-16);border-radius:var(--radius-button)}
+.btn.pri,.key.pri{background:var(--accent);color:var(--on-accent)}
+.btn.icon{width:var(--size-control);height:var(--size-control);padding:0;display:grid;place-items:center}
+.key{display:flex;align-items:center;justify-content:center;gap:var(--space-8);min-width:0;padding:var(--space-20) var(--space-4);border-radius:var(--radius-card)}
+[data-rep]{touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.up{grid-area:1/2}.left{grid-area:2/1}.ok{grid-area:2/2}.right{grid-area:2/3}.down{grid-area:3/2}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.col{display:flex;flex-direction:column;gap:var(--space-8);text-align:center}
+.col.grow .key{flex:1;flex-direction:column}
+.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.inputs .btn{padding-inline:var(--space-8);overflow-wrap:anywhere}
+.inputs small{display:block;font:400 var(--text-label) var(--font)}
+/* kanallar */
+.bar{position:sticky;top:0;z-index:1;background:var(--bg);padding-block:var(--space-8);margin-block:calc(-1*var(--space-8));display:flex;flex-direction:column;gap:var(--space-8)}
+.list{padding:0;overflow:hidden}
+.ch{width:100%;min-height:var(--size-control);padding:var(--space-8) var(--space-16);border:0;border-radius:0;background:none;text-align:start;display:grid;grid-template-columns:var(--space-48) minmax(0,1fr) auto;align-items:center;gap:var(--space-8)}
+.ch+.ch{border-top:var(--stroke-1) solid var(--line)}
+.ch .meta{font-variant-numeric:tabular-nums}
+.ch[aria-current=true]{background:var(--accent-soft);font-weight:600}
+.tag{font:600 var(--text-label) var(--font);color:var(--accent)}
+.empty{padding:var(--space-16);color:var(--muted)}
+.btn[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+/* form */
+.form{display:flex;flex-direction:column;gap:var(--space-12)}
+.field{display:flex;flex-direction:column;gap:var(--space-4)}
+.inp{width:100%;height:var(--size-control);padding:0 var(--space-12);border:var(--stroke-1) solid var(--line);background:var(--well)}
+.inp[aria-invalid=true]{border-color:var(--bad)}
+.err{font:400 var(--text-secondary) var(--font);color:var(--bad)}
+.actions{display:flex;justify-content:flex-end;align-items:center;gap:var(--space-8);flex-wrap:wrap}
+</style>
+</head>
+<body>
+<p class="wrap meta" id="boot">Kumanda açılıyor. Bu yazı kalırsa sayfa betiği çalışmadı (A1).</p>
+<main class="wrap" id="remote" hidden>
+  <header class="head">
+    <h1>TV Kumanda</h1>
+    <button class="btn icon" type="button" id="open" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+    <button class="btn icon pri" type="button" data-cmd="power" aria-label="Güç" title="Güç"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.8a8 8 0 1 0 11 0"/></svg></button>
+    <p class="meta state" id="state" role="status">Bağlanıyor</p>
+  </header>
+  <section class="card pad" aria-label="Yön tuşları">
+    <button class="key up" type="button" data-key="Up" data-rep aria-label="Yukarı"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button class="key left" type="button" data-key="Left" data-rep aria-label="Sol"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="key pri ok" type="button" data-key="Confirm">OK</button>
+    <button class="key right" type="button" data-key="Right" data-rep aria-label="Sağ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="key down" type="button" data-key="Down" data-rep aria-label="Aşağı"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+  </section>
+  <section class="two" aria-label="Gezinme">
+    <button class="key" type="button" data-key="Return"><svg viewBox="0 0 24 24"><path d="M9 6l-5 5 5 5M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Geri</button>
+    <button class="key" type="button" data-key="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+  </section>
+  <section class="three" aria-label="Ses ve kanal">
+    <div class="col">
+      <button class="key" type="button" data-key="VolumeUp" data-rep aria-label="Sesi aç"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <span class="meta">Ses</span>
+      <button class="key" type="button" data-key="VolumeDown" data-rep aria-label="Sesi kıs"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="col grow">
+      <button class="key" type="button" data-key="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>Sessiz</button>
+    </div>
+    <div class="col">
+      <button class="key" type="button" data-key="ChannelUp" data-rep aria-label="Sonraki kanal"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+      <span class="meta">Kanal</span>
+      <button class="key" type="button" data-key="ChannelDown" data-rep aria-label="Önceki kanal"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    </div>
+  </section>
+  <section class="inputs" id="inputs" aria-label="Girişler"></section>
+</main>
+
+<main class="wrap" id="channels" hidden>
+  <header class="head">
+    <h1>Kanallar</h1>
+    <button class="btn icon" type="button" id="ch-load" aria-label="Listeyi yenile" title="Listeyi yenile"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
+    <button class="btn" type="button" id="ch-back">Kumanda</button>
+    <p class="meta state" id="ch-state" role="status"></p>
+  </header>
+  <div class="bar">
+    <input class="inp" id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Kanal adı ya da numarası" aria-label="Kanal ara">
+    <div class="two" id="kinds" hidden><button class="btn" type="button" data-kind="tv" aria-pressed="true">TV</button><button class="btn" type="button" data-kind="radio" aria-pressed="false">Radyo</button></div>
+  </div>
+  <section class="card list" id="list" aria-label="Kanal listesi"></section>
+</main>
+
+<main class="wrap" id="setup" hidden>
+  <h1>TV bağlantısı</h1>
+  <form class="card form" id="form" novalidate>
+    <div class="field">
+      <label class="meta" for="ip">TV'nin IP adresi</label>
+      <input class="inp" id="ip" inputmode="decimal" autocomplete="off" autocorrect="off" placeholder="192.168.2.40" aria-describedby="ip-err">
+      <p class="err" id="ip-err" role="alert" hidden></p>
+    </div>
+    <div class="actions"><span class="meta" id="find-state" role="status"></span><button class="btn" type="button" id="find">TV'yi bul</button></div>
+    <div class="field">
+      <label class="meta" for="psk">Pre-Shared Key (TV'de yazdığın kod)</label>
+      <input class="inp" id="psk" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="psk-err">
+      <p class="err" id="psk-err" role="alert" hidden></p>
+    </div>
+    <p class="err" id="form-err" role="alert" hidden></p>
+    <div class="actions"><button class="btn" type="button" id="cancel" hidden>Vazgeç</button><button class="btn pri" type="submit" id="save">Bağlan</button></div>
+  </form>
+  <section class="card group">
+    <h2>TV'de hazırlık</h2>
+    <p class="meta">Ayarlar, Ağ, Ev Ağı Kurulumu, IP Control: Authentication için "Normal and Pre-Shared Key" seç, sonra Pre-Shared Key satırına bir kod yaz.</p>
+    <p class="meta">iPhone yerel ağ izni sorarsa "İzin Ver" seç. Sormadıysa: iPhone Ayarlar, Gizlilik ve Güvenlik, Yerel Ağ, Scriptable.</p>
+  </section>
+  <section class="card group">
+    <h2>Güncelleme</h2>
+    <p class="meta" id="up-state" role="status">Kurulu sürüm okunuyor.</p>
+    <div class="actions"><button class="btn" type="button" id="revert" hidden>Önceki sürüme dön</button><button class="btn" type="button" id="update">Güncelle</button></div>
+  </section>
+</main>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var queue=[],pending=0,saved=false,busy=false,linked=false;
+/* Kopru: Scriptable duzenli olarak __take ile komutlari alir, __put ile yaniti verir. */
+function send(m){
+  if(!pending)setTimeout(function(){if(linked&&queue.indexOf(m)>=0){queue=[];pending=0;state('Kumanda durdu. Kapatıp yeniden aç.',true)}},3000);
+  pending++;queue.push(m);
+}
+window.__take=function(){linked=true;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
+/* Ekran gorunurken artar, pencere kapaninca durur. */
+var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
+window.__put=function(replies){replies.forEach(function(r){pending--;receive(r)});return 'ok'};
+setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
+
+function state(t,bad){['state','ch-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
+function err(id,t){var e=$(id+'-err');e.textContent=t||'';e.hidden=!t;var f=$(id);if(f&&f.tagName==='INPUT'){if(t)f.setAttribute('aria-invalid','true');else f.removeAttribute('aria-invalid')}}
+function view(id){$('boot').hidden=true;['remote','channels','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
+function show(setup){view(setup?'setup':'remote')}
+function inputs(list){
+  var box=$('inputs');box.textContent='';
+  function add(name,sub,data){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=name;if(sub){var s=document.createElement('small');s.textContent=sub;b.appendChild(s)}for(var k in data)b.dataset[k]=data[k];box.appendChild(b)}
+  add('TV','',{cmd:'tv'});
+  list.forEach(function(i){var h='HDMI '+i.port,n=String(i.label||'').replace(' ('+h+')','');add(n||h,n&&n!==h?h:'',{key:'Hdmi'+i.port})});
+  add('Kanallar','',{open:'channels'});
+}
+function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
+function receive(r){
+  if(r.config){$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
+  if(r.state)state(r.state,r.bad);
+  if(r.t==='channels')channels(r);
+  if(r.t==='update'){upBusy=false;$('up-state').textContent=r.msg;$('up-state').className=r.bad?'err':'meta';if(r.backup)$('revert').hidden=false}
+  if(r.t==='play'&&r.uri){playing=r.uri;mark()}
+  if(r.t==='find'){setBusy(false);if(r.ip){$('ip').value=r.ip;err('ip');$('find-state').textContent='Bulundu: '+r.name}else err('ip',"TV bulunamadı. TV açık mı ve aynı Wi-Fi ağında mı bak ya da adresi elle yaz.")}
+  if(r.t==='save'){setBusy(false);if(r.error)err(r.field||'form',r.error)}
+}
+
+/* Kanallar */
+var all=null,playing='',kind='tv',loading=false,failed='';
+function fold(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0131/g,'i')}
+function channels(r){loading=false;failed=r.error||'';if(r.list){all=r.list;playing=r.playing||playing}draw()}
+function loadChannels(fresh){if(loading)return;loading=true;failed='';if(fresh)all=null;draw();send({t:'channels',fresh:!!fresh})}
+function note(t,label,fn){var d=document.createElement('div');d.className='empty form';var p=document.createElement('p');p.textContent=t;d.appendChild(p);if(label){var a=document.createElement('div');a.className='actions';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;a.appendChild(b);d.appendChild(a)}$('list').appendChild(d)}
+function draw(){
+  var box=$('list');box.textContent='';
+  $('kinds').hidden=!(all&&all.some(function(c){return c.radio})&&all.some(function(c){return !c.radio}));
+  if($('kinds').hidden&&all&&all.length)kind=all[0].radio?'radio':'tv';
+  document.querySelectorAll('[data-kind]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===kind))});
+  if(loading&&!all)return note('Kanallar TV\'den okunuyor.');
+  if(failed)return note(failed,'Tekrar dene',function(){loadChannels(true)});
+  if(!all)return;
+  if(!all.length)return note('TV\'de kayıtlı kanal yok. Önce TV\'nin kendi menüsünden kanal araması yap, sonra listeyi yenile.','Yenile',function(){loadChannels(true)});
+  var q=fold($('q').value.trim()),f=document.createDocumentFragment(),n=0;
+  all.forEach(function(c){
+    if((c.radio?'radio':'tv')!==kind||(q&&fold(c.name).indexOf(q)<0&&String(c.no).replace(/^0+/,'').indexOf(q.replace(/^0+(?=.)/,''))!==0))return;
+    var b=document.createElement('button');b.type='button';b.className='ch';b.dataset.uri=c.uri;
+    [['meta',String(c.no).replace(/^0+(?=.)/,'')],['',c.name],['tag','']].forEach(function(x){var s=document.createElement('span');s.className=x[0];s.textContent=x[1];b.appendChild(s)});
+    f.appendChild(b);n++;
+  });
+  if(!n)return note('Aramaya uyan kanal yok.','Aramayı temizle',function(){$('q').value='';draw()});
+  box.appendChild(f);mark();
+}
+function mark(){document.querySelectorAll('.ch').forEach(function(b){var on=b.dataset.uri===playing;if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');b.lastChild.textContent=on?'Açık':''})}
+$('ch-back').onclick=function(){show(false)};
+$('ch-load').onclick=function(){loadChannels(true)};
+$('q').oninput=draw;
+$('kinds').onclick=function(e){if(e.target.dataset.kind){kind=e.target.dataset.kind;draw()}};
+$('list').onclick=function(e){var b=e.target.closest('.ch');if(!b)return;if(document.activeElement===$('q'))$('q').blur();state('Açılıyor: '+b.children[1].textContent);send({t:'play',uri:b.dataset.uri,name:b.children[1].textContent})};
+
+/* Tuslar. Basili tutunca tekrar eder, onceki komut bitmeden yenisi gitmez. */
+var timer=null,skip=false;
+function fire(b){send(b.dataset.cmd?{t:b.dataset.cmd}:{t:'key',key:b.dataset.key})}
+function stop(){clearTimeout(timer);timer=null}
+function again(b){timer=setTimeout(function(){if(!pending)fire(b);again(b)},180)}
+document.addEventListener('pointerdown',function(e){
+  skip=false;var b=e.target.closest&&e.target.closest('[data-rep]');if(!b||e.button)return;
+  skip=true;stop();fire(b);timer=setTimeout(function(){again(b)},420);
+});
+['pointerup','pointercancel','blur'].forEach(function(n){addEventListener(n,stop)});
+document.addEventListener('visibilitychange',stop);
+document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))e.preventDefault()});
+document.addEventListener('click',function(e){
+  if(e.target.closest('[data-open]')){view('channels');loadChannels(false);return}
+  var b=e.target.closest('[data-key],[data-cmd]');if(!b)return;
+  if(b.hasAttribute('data-rep')&&skip){skip=false;return}
+  fire(b);
+});
+
+/* Guncelleme */
+var upBusy=false;
+function up(revert){if(upBusy)return;upBusy=true;$('up-state').className='meta';$('up-state').textContent=revert?'Önceki sürüm yükleniyor':'Yeni sürüm aranıyor';send({t:'update',revert:revert})}
+$('update').onclick=function(){up(false)};
+$('revert').onclick=function(){up(true)};
+
+/* Ayarlar */
+$('open').onclick=function(){err('ip');err('psk');err('form');show(true)};
+$('cancel').onclick=function(){show(false)};
+var okIp=function(){
+  var v=$('ip').value.trim().replace(/,/g,'.');$('ip').value=v;
+  var p=v.split('.'),good=p.length===4&&p.every(function(x){return /^\d{1,3}$/.test(x)&&+x<256});
+  var home=good&&(p[0]==='10'||(p[0]==='192'&&p[1]==='168')||(p[0]==='172'&&+p[1]>15&&+p[1]<32));
+  err('ip',home?'':"Adresi 192.168.2.40 gibi yaz ya da TV'yi bul düğmesine bas.");return home;
+};
+$('ip').oninput=function(){if($('ip').hasAttribute('aria-invalid'))err('ip')};
+$('psk').oninput=function(){err('psk')};
+$('find').onclick=function(){if(busy)return;err('ip');setBusy('find');send({t:'find',ip:$('ip').value.trim()})};
+$('form').onsubmit=function(e){
+  e.preventDefault();if(busy)return;err('form');
+  var a=okIp(),psk=$('psk').value.trim(),b=!!psk||saved;err('psk',b?'':"TV'de belirlediğin kodu yaz.");
+  if(!a||!b){$(a?'psk':'ip').focus();return}
+  setBusy('save');send({t:'save',ip:$('ip').value,psk:psk});
+};
+inputs([1,2,3,4].map(function(n){return{port:n,label:'HDMI '+n}}));
+/*CFG*/
+if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:['Das Erste HD','ZDF HD','rbb Fernsehen Berlin','RTL','SAT.1','ProSieben','3sat','ARTE','KiKA','TRT 1','Bayerisches Fernsehen Süd mit einem sehr langen Namen'].map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
+else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive({config:window.__cfg});
+})();
+</script>
+</body>
+</html>

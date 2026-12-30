@@ -1,0 +1,52 @@
+/* fitil-tokens v2 (Apple): tek standart. Sayfada degistirilmez, DESIGN.md ile birlikte guncellenir. */
+:root{
+  --font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  /* bosluk: iki cihazda ortak */
+  --space-2:2px; --space-4:4px; --space-8:8px; --space-12:12px; --space-16:16px;
+  --space-20:20px; --space-24:24px; --space-32:32px; --space-40:40px; --space-48:48px;
+  /* iPhone. 1rem = 17px, iPhone yazi boyutu ayariyla buyur */
+  --text-title:1.6471rem/2rem;          /* 28/34 Title 1 */
+  --text-number:1.2941rem/1.6471rem;    /* 22/28 Title 2 */
+  --text-section:1.1765rem/1.4706rem;   /* 20/25 Title 3 */
+  --text-body:1rem/1.2941rem;           /* 17/22 Body, Headline */
+  --text-secondary:.8824rem/1.1765rem;  /* 15/20 Subhead */
+  --text-label:.7059rem/.9412rem;       /* 12/16 Caption 1 */
+  --size-control:44px; --size-check:24px; --size-mark:14px; --size-icon:18px; --size-toggle:22px; --size-area:88px;
+  --space-line:11px;                    /* ilk satiri kontrolun ortasina hizalar */
+  --radius-card:20px; --radius-field:12px; --radius-button:999px; --radius-tag:6px; --radius-check:999px;
+  /* ortak */
+  --radius-full:999px; --stroke-1:1px; --stroke-2:2px; --stroke-4:4px; --size-dot:8px; --size-bar:4px;
+  --col-read:640px; --col-wide:1200px; --col-card:320px; --col-field:420px; --glass:20px;
+  --gutter:var(--space-16);
+}
+@media (hover:hover) and (pointer:fine){:root{
+  /* Mac */
+  --text-title:22px/26px;      /* Title 1 */
+  --text-number:17px/22px;     /* Title 2 */
+  --text-section:15px/20px;    /* Title 3 */
+  --text-body:13px/16px;       /* Body */
+  --text-secondary:12px/15px;  /* Callout */
+  --text-label:11px/14px;      /* Subheadline */
+  --size-control:28px; --size-check:16px; --size-mark:10px; --size-icon:14px; --size-toggle:14px; --size-area:64px;
+  --space-line:6px;
+  --radius-card:12px; --radius-field:6px; --radius-button:6px; --radius-tag:4px; --radius-check:4px;
+}}
+@media (min-width:640px){:root{--gutter:var(--space-20)}}
+@media (min-width:1024px){:root{--gutter:var(--space-32)}}
+html{font-size:17px;scroll-padding-top:env(safe-area-inset-top,0px)}
+@supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]:not([hidden="until-found"]){display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--text-body) var(--font);overflow-wrap:break-word;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0}
+h1,h2,h3{text-wrap:balance}
+img{max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit;margin:0;border-radius:var(--radius-field)}
+button{cursor:default;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active,summary:active{opacity:.6}
+:focus-visible{outline:var(--stroke-2) solid var(--accent);outline-offset:var(--space-2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* fitil-tokens son */

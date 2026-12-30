@@ -1,0 +1,4 @@
+node_modules/
+onizleme/
+.env
+.DS_Store

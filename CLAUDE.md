@@ -1,0 +1,33 @@
+# TV Kumanda: Claude Code için notlar
+
+iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50W815B (2014, Android TV değil). Kullanıcıyla Türkçe konuş, kısa ve sade yaz, teknik ayrıntıyı ancak gerekince ver.
+
+## Dosyalar
+- `src/app.js`: Scriptable tarafı (TV ile konuşma, kayıt, güncelleme). `src/body.html`, `src/head.html`: ekran. `src/tokens.css`: tasarım ölçüleri, değiştirme.
+- `TV-Kumanda.js`: `build.py` çıktısı. **Elle düzenleme.** iPhone'daki Güncelle düğmesi bu dosyayı `main` dalından indirir, yani `main`'e giden her şey yayındır.
+- `test/test.mjs`: sahte TV, sahte Scriptable ve gerçek tarayıcı ile uçtan uca test.
+
+## Çalışma sırası
+1. `src/` içinde değiştir.
+2. `npm install && npx playwright install chromium` (bir kez), sonra `npm test`. Hata 0 olmalı.
+3. `onizleme/*.html` sayfalarına iPhone genişliğinde (390 px) gözle bak.
+4. Yayınlarken `src/app.js` içindeki `VERSION` sayısını 1 artır, yeniden derle, kullanıcıya sorup `main`'e gönder. Sayı artmazsa telefon güncellemeyi görmez.
+
+## Kurallar
+- Depo herkese açık. Pre-Shared Key, TV'nin IP adresi ya da kişisel bilgi koda, teste veya commit'e yazılmaz. Gerçek TV ile deneme gerekiyorsa kullanıcı değerleri kendisi `.env` dosyasına yazar (git dışında).
+- Güncelle düğmesi dosyanın ilk satırını, `const VERSION = N;` satırını ve son satırdaki `Script.complete();` ifadesini denetler. Bu üçünü bozma.
+- Sayfada ters tırnak ve `${` kullanma, HTML `String.raw` içine gömülüyor.
+
+## Scriptable'da öğrenilenler
+- `evaluateJavaScript(..., true)` (completion) ile kurulan köprü iPhone'da siyah ekran verdi. Şimdi sayfa `__take` ve `__put` ile düz metin olarak yoklanıyor.
+- Kumanda kapanınca betik hemen durmalı, yoksa Scriptable'da dönen simge kalıyor ve yeniden açılamıyor. `stop` değişkeni bunun için.
+- Kullanıcı iCloud Drive kullanmıyor, betik yerel dosya olarak duruyor.
+
+## TV
+- Kimlik: `X-Auth-PSK` başlığı. Tuşlar: `POST /sony/IRCC` (bu nesilde büyük harf), SOAP. Diğerleri: `/sony/system` ve `/sony/avContent`, JSON.
+- Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
+
+## Durum
+- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi.
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma.
+- İstenmedi ama konuşuldu: rakam tuşları, oynat ve duraklat, Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).

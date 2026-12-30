@@ -1,0 +1,327 @@
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// always-run-in-app: true; icon-color: deep-blue; icon-glyph: tv;
+
+// TV Kumanda: Sony BRAVIA (KDL-50W815B) icin ev agi uzerinden kumanda.
+// Kod ve adres bu iPhone'un Anahtar Zinciri'nde durur, yalnizca TV'ye gonderilir.
+
+const HTML = String.raw`@@HTML@@`;
+
+const VERSION = 5;
+const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
+const KC = "tv-kumanda";
+const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
+// Yedek kodlar. TV kendi listesini verirse o kullanilir.
+const CODES = {
+  Power: "AAAAAQAAAAEAAAAVAw==", PowerOff: "AAAAAQAAAAEAAAAvAw==", TvPower: "AAAAAQAAAAEAAAAuAw==",
+  Up: "AAAAAQAAAAEAAAB0Aw==", Down: "AAAAAQAAAAEAAAB1Aw==", Left: "AAAAAQAAAAEAAAA0Aw==", Right: "AAAAAQAAAAEAAAAzAw==",
+  Confirm: "AAAAAQAAAAEAAABlAw==", Return: "AAAAAgAAAJcAAAAjAw==", Home: "AAAAAQAAAAEAAABgAw==",
+  VolumeUp: "AAAAAQAAAAEAAAASAw==", VolumeDown: "AAAAAQAAAAEAAAATAw==", Mute: "AAAAAQAAAAEAAAAUAw==",
+  Tv: "AAAAAQAAAAEAAAAkAw==",
+  ChannelUp: "AAAAAQAAAAEAAAAQAw==", ChannelDown: "AAAAAQAAAAEAAAARAw==",
+  Hdmi1: "AAAAAgAAABoAAABaAw==", Hdmi2: "AAAAAgAAABoAAABbAw==", Hdmi3: "AAAAAgAAABoAAABcAw==", Hdmi4: "AAAAAgAAABoAAABdAw==",
+};
+const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "HDMI " + n }));
+const NO_ANSWER = "TV cevap vermiyor. TV açık ve aynı Wi-Fi ağında mı?";
+const BAD_KEY = "TV kodu kabul etmedi. Ayarlar'dan Pre-Shared Key'i kontrol et.";
+
+let cfg = null;
+let stop = false; // kumanda kapaninca true olur, calisan her sey durur
+try { if (Keychain.contains(KC)) cfg = JSON.parse(Keychain.get(KC)); } catch (e) { cfg = null; }
+
+class TvError extends Error { constructor(kind, msg) { super(msg || kind); this.kind = kind; } }
+
+async function post(ip, path, headers, body, timeout) {
+  const r = new Request("http://" + ip + path);
+  r.method = "POST";
+  r.headers = headers;
+  r.body = body;
+  r.timeoutInterval = timeout || 4;
+  r.allowInsecureRequest = true;
+  let text;
+  try { text = await r.loadString(); } catch (e) { throw new TvError("net", String(e)); }
+  const status = r.response && r.response.statusCode;
+  if (!status) throw new TvError("net");
+  return { status, text: text || "" };
+}
+
+async function rest(c, service, method, params, timeout) {
+  const headers = { "Content-Type": "application/json; charset=UTF-8" };
+  if (c.psk) headers["X-Auth-PSK"] = c.psk;
+  const res = await post(c.ip, "/sony/" + service, headers, JSON.stringify({ method, id: 1, params: params || [], version: "1.0" }), timeout);
+  if (res.status === 401 || res.status === 403) throw new TvError("auth");
+  let j;
+  try { j = JSON.parse(res.text); } catch (e) { throw new TvError("api", "HTTP " + res.status); }
+  if (j.error) throw new TvError(j.error[0] === 401 || j.error[0] === 403 ? "auth" : "api", String(j.error));
+  return j.result || j.results || [];
+}
+
+async function ircc(c, key) {
+  const code = (c.codes && c.codes[key]) || CODES[key];
+  if (!code) throw new TvError("api", key);
+  const xml = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:X_SendIRCC xmlns:u="' + IRCC_NS + '"><IRCCCode>' + code + "</IRCCCode></u:X_SendIRCC></s:Body></s:Envelope>";
+  const headers = { "Content-Type": "text/xml; charset=UTF-8", SOAPACTION: '"' + IRCC_NS + '#X_SendIRCC"', "X-Auth-PSK": c.psk };
+  // Eski modeller /sony/IRCC, yeniler /sony/ircc bekliyor.
+  let res = await post(c.ip, c.path || "/sony/IRCC", headers, xml);
+  if (res.status === 404) {
+    const other = (c.path || "/sony/IRCC") === "/sony/IRCC" ? "/sony/ircc" : "/sony/IRCC";
+    res = await post(c.ip, other, headers, xml);
+    if (res.status === 200) { c.path = other; store(); }
+  }
+  if (res.status === 401 || res.status === 403) throw new TvError("auth");
+  if (res.status !== 200) throw new TvError("api", "HTTP " + res.status);
+}
+
+function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup() });
+const connected = c => "Bağlı: " + (c.model || c.ip);
+function explain(e) {
+  if (e.kind === "net") return { state: NO_ANSWER, bad: true };
+  if (e.kind === "auth") return { state: BAD_KEY, bad: true };
+  return { state: "TV bu komutu şu an kabul etmedi.", bad: true };
+}
+
+async function powerState(c) {
+  const r = await rest(c, "system", "getPowerStatus");
+  return r[0] && r[0].status;
+}
+async function check() {
+  try {
+    const p = await powerState(cfg);
+    return { state: p && p !== "active" ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
+  } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
+}
+
+async function power() {
+  let p = null;
+  try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
+  if (p === "active") { await ircc(cfg, "PowerOff"); return { state: "TV kapatılıyor" }; }
+  if (!p) { await ircc(cfg, "Power"); return { state: "Güç komutu gönderildi" }; }
+  try { await rest(cfg, "system", "setPowerStatus", [{ status: true }]); }
+  catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "TvPower"); }
+  return { state: "TV açılıyor" };
+}
+
+async function connect(m) {
+  const c = { ip: m.ip, psk: m.psk || (cfg && cfg.psk) || "" };
+  let info;
+  // getSystemInformation kod istiyor, yani kodun dogrulugu burada anlasilir.
+  try { info = await rest(c, "system", "getSystemInformation", [], 6); }
+  catch (e) {
+    if (e.kind === "net") return { field: "ip", error: "Bu adresten cevap gelmedi. TV açık mı bak, yerel ağ iznini kontrol et, sonra tekrar bağlan." };
+    if (e.kind === "auth") return { field: "psk", error: "TV bu kodu kabul etmedi. TV'deki Pre-Shared Key ile aynı mı bak." };
+    return { field: "ip", error: "Bu adreste kumandayı destekleyen bir Sony TV bulunamadı (" + e.message + ")." };
+  }
+  c.model = info[0] && info[0].model;
+  try {
+    const list = (await rest(c, "system", "getRemoteControllerInfo"))[1] || [];
+    c.codes = {};
+    for (const k of list) if (CODES[k.name]) c.codes[k.name] = k.value;
+  } catch (e) { c.codes = {}; }
+  try {
+    const found = [];
+    for (const i of (await rest(c, "avContent", "getCurrentExternalInputsStatus"))[0] || []) {
+      const p = /^extInput:hdmi\?port=([1-4])$/.exec(i.uri || "");
+      if (p) found.push({ port: +p[1], label: i.label || "" });
+    }
+    if (found.length) c.inputs = found;
+  } catch (e) {}
+  cfg = c;
+  store();
+  return { config: pageConfig() };
+}
+
+async function find(hint) {
+  const nets = ["192.168.2", "192.168.178", "192.168.1", "192.168.0"];
+  const own = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\./.exec(hint || "");
+  if (own) nets.unshift(own[1]);
+  for (const net of [...new Set(nets)]) {
+    if (stop) break;
+    let next = 1, hit = null;
+    const worker = async () => {
+      while (!stop && !hit && next < 255) {
+        const ip = net + "." + next++;
+        try {
+          const r = await rest({ ip }, "system", "getInterfaceInformation", [], 1.5);
+          if (r[0] && !hit) hit = { ip, name: r[0].modelName || r[0].productName || "Sony TV" };
+        } catch (e) {}
+      }
+    };
+    await Promise.all(Array.from({ length: 64 }, worker));
+    if (hit) return hit;
+  }
+  return {};
+}
+
+// TV'nin kendi yayinina gec. Once kumandanin TV tusu, olmazsa dogrudan yayin adresi.
+async function toTv() {
+  try { await ircc(cfg, "Tv"); } catch (e) { if (e.kind !== "api") throw e; }
+  await pause(1200);
+  if (/^tv:/.test(await playingUri())) return { state: "TV yayını açık" };
+  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: "tv:" }]); return { state: "TV yayını açılıyor" }; }
+  catch (e) { if (e.kind !== "api") throw e; }
+  const saved = readChannels();
+  if (saved && saved.length) { await rest(cfg, "avContent", "setPlayContent", [{ uri: saved[0].uri }]); return { state: "Açılıyor: " + saved[0].name }; }
+  return { state: "TV yayınına geçilemedi. Kanallar menüsünden bir kanal seç.", bad: true };
+}
+
+async function playingUri() {
+  try { const r = await rest(cfg, "avContent", "getPlayingContentInfo"); return (r[0] && r[0].uri) || ""; }
+  catch (e) { if (e.kind !== "api") throw e; return ""; }
+}
+
+const channelFile = () => { const f = FileManager.local(); return [f, f.joinPath(f.libraryDirectory(), "tv-kumanda-kanallar.json")]; };
+function readChannels() {
+  try { const [f, p] = channelFile(); if (!f.fileExists(p)) return null; const d = JSON.parse(f.readString(p)); return d.model === cfg.model ? d.list : null; }
+  catch (e) { return null; }
+}
+function saveChannels(list) { try { const [f, p] = channelFile(); f.writeString(p, JSON.stringify({ model: cfg.model, list })); } catch (e) {} }
+
+async function readFromTv() {
+  const list = [], seen = new Set();
+  const sources = (await rest(cfg, "avContent", "getSourceList", [{ scheme: "tv" }]))[0] || [];
+  for (const s of sources) {
+    let at = 0;
+    for (let page = 0; !stop && page < 60; page++) {
+      let items;
+      try { items = (await rest(cfg, "avContent", "getContentList", [{ source: s.source, stIdx: at, cnt: 50, type: "" }], 8))[0] || []; }
+      catch (e) { if (e.kind !== "api") throw e; break; } // bos kaynak ya da listenin sonu
+      let fresh = 0;
+      for (const i of items) {
+        if (!i.uri || seen.has(i.uri)) continue;
+        seen.add(i.uri); fresh++;
+        if (i.title && i.title.trim()) list.push({ uri: i.uri, no: i.dispNum || "", name: i.title.trim(), ...(/radio/i.test(i.programMediaType || "") ? { radio: true } : {}) });
+      }
+      if (!fresh) break;
+      const last = items[items.length - 1].index;
+      at = typeof last === "number" && last >= at ? last + 1 : at + items.length;
+    }
+  }
+  return list;
+}
+
+async function channels(fresh) {
+  let list = fresh ? null : readChannels();
+  try {
+    if (!list || !list.length) { list = await readFromTv(); if (list.length) saveChannels(list); }
+  } catch (e) {
+    return { ...explain(e), error: e.kind === "api" ? "TV kanal listesini vermedi. TV'yi bir kez TV yayınına geçirip tekrar dene." : explain(e).state };
+  }
+  let playing = "";
+  try { playing = await playingUri(); } catch (e) { return { list, ...explain(e) }; }
+  return { list, playing, state: list.length ? list.length + " kanal. Açmak için dokun." : connected(cfg) };
+}
+
+async function play(m) {
+  if (!/^tv:/.test(m.uri || "")) return {};
+  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: m.uri }]); }
+  catch (e) { if (e.kind !== "api") throw e; return { state: "Açılamadı: " + m.name + ". Liste eskiyse yenile.", bad: true }; }
+  return { t: "play", uri: m.uri, state: "Açık: " + m.name };
+}
+
+// Guncelleme: yalnizca dugmeye basilinca calisir. Yeni kod denetlenmeden dosyaya yazilmaz.
+const backupFile = () => { const f = FileManager.local(); return [f, f.joinPath(f.libraryDirectory(), "tv-kumanda-onceki.js")]; };
+function hasBackup() { try { const [f, p] = backupFile(); return f.fileExists(p); } catch (e) { return false; } }
+function versionOf(code) { const v = /^const VERSION = (\d+);$/m.exec(code || ""); return v ? +v[1] : 0; }
+function broken(code) {
+  if (!code.startsWith("// Variables used by Scriptable.") || !versionOf(code) || !code.trimEnd().endsWith("Script.complete();")) return true;
+  try { new (Object.getPrototypeOf(async function () {}).constructor)(code); return false; }
+  catch (e) { return e instanceof SyntaxError; }
+}
+function ownFile() {
+  let f = FileManager.local();
+  const p = module.filename;
+  if (f.isFileStoredIniCloud(p)) f = FileManager.iCloud();
+  return [f, p];
+}
+async function download() {
+  const sources = [["https://api.github.com/repos/" + REPO + "/contents/" + FILE, { Accept: "application/vnd.github.raw+json" }], ["https://raw.githubusercontent.com/" + REPO + "/main/" + FILE, {}]];
+  for (const [url, headers] of sources) {
+    try {
+      const r = new Request(url);
+      r.headers = headers;
+      r.timeoutInterval = 15;
+      const code = await r.loadString();
+      if (r.response && r.response.statusCode === 200) return code;
+    } catch (e) {}
+  }
+  return null;
+}
+async function update(revert) {
+  const say = (msg, bad) => ({ t: "update", msg, bad: !!bad, backup: hasBackup() });
+  let code;
+  if (revert) {
+    const [f, p] = backupFile();
+    code = f.fileExists(p) ? f.readString(p) : null;
+    if (!code) return say("Kayıtlı önceki sürüm yok.", true);
+  } else {
+    code = await download();
+    if (!code) return say("Yeni sürüme ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.", true);
+  }
+  if (broken(code)) return say("Gelen dosya eksik ya da bozuk. Kurulmadı, eski sürüm duruyor.", true);
+  const v = versionOf(code);
+  if (!revert && v <= VERSION) return say("Sürüm " + VERSION + " kurulu, en yenisi bu.");
+  try {
+    const [f, p] = ownFile();
+    const old = f.readString(p);
+    if (!revert) { const [bf, bp] = backupFile(); bf.writeString(bp, old); }
+    f.writeString(p, code);
+    if (f.readString(p) !== code) { f.writeString(p, old); return say("Dosya yazılamadı, eski sürüm duruyor.", true); }
+  } catch (e) { return say("Dosya yazılamadı: " + e.message, true); }
+  return say("Sürüm " + v + " kuruldu. Kumandayı kapatıp yeniden aç.");
+}
+
+async function handle(m) {
+  try {
+    if (m.t === "find") return { t: "find", ...(await find(m.ip)) };
+    if (m.t === "save") return { t: "save", ...(await connect(m)) };
+    if (m.t === "update") return await update(!!m.revert);
+    if (!cfg) return {};
+    if (m.t === "check") return await check();
+    if (m.t === "power") return await power();
+    if (m.t === "tv") return await toTv();
+    if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
+    if (m.t === "play") return await play(m);
+    if (m.t === "key") { await ircc(cfg, m.key); return { state: connected(cfg) }; }
+    return {};
+  } catch (e) { return { t: m.t, ...explain(e), ...(m.t === "save" ? { error: "Bağlanılamadı: " + e.message } : {}) }; }
+}
+
+const pause = ms => new Promise(done => Timer.schedule(ms, false, () => done()));
+const view = new WebView();
+const start = "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";";
+await view.loadHTML(HTML.replace("/*CFG*/", () => start));
+
+let failure = null;
+// Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
+async function serve(early) {
+  let errors = 0, tick = -1, still = 0;
+  while (!stop) {
+    let got = null;
+    try { got = JSON.parse(await view.evaluateJavaScript("window.__take()", false)); errors = 0; }
+    catch (e) { if (stop) return; failure = e; if (++errors > 40) return; }
+    if (stop) return;
+    if (got) { // kapanma haberi hic gelmezse ya da erken gelirse ekranin durmasindan anla
+      still = got.tick === tick ? still + 1 : 0;
+      tick = got.tick;
+      if (still > (early() ? 30 : 150)) return;
+    }
+    if (got && got.cmds.length) {
+      for (const m of got.cmds) {
+        if (stop) return;
+        const reply = await handle(m);
+        if (stop) return;
+        try { await view.evaluateJavaScript("window.__put(" + JSON.stringify([reply]) + ")", false); } catch (e) { failure = e; }
+      }
+    } else await pause(60);
+  }
+}
+let returnedEarly = false;
+const serving = serve(() => returnedEarly);
+const shownAt = Date.now();
+await Promise.race([view.present(true), serving]);
+// Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
+if (Date.now() - shownAt < 1000) { returnedEarly = true; await serving; }
+stop = true;
+if (failure) console.error("TV Kumanda: " + failure);
+Script.complete();
