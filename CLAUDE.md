@@ -21,6 +21,7 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 ## Scriptable'da öğrenilenler
 - `evaluateJavaScript(..., true)` (completion) ile kurulan köprü iPhone'da siyah ekran verdi. Şimdi sayfa `__take` ve `__put` ile düz metin olarak yoklanıyor.
 - Kumanda kapanınca betik hemen durmalı, yoksa Scriptable'da dönen simge kalıyor ve yeniden açılamıyor. `stop` değişkeni bunun için.
+- Ekran kilitlenince ya da uygulama değişince sayfa donar, bu kapanma değildir. Sürüm 6 ve öncesi bunu kapanma sanıp duruyordu. Şimdi `QUIET` kadar uyanık süre hareketsizlik gerekiyor, asıl kapanma haberi `present()`'ten gelir.
 - Kullanıcı iCloud Drive kullanmıyor, betik yerel dosya olarak duruyor.
 
 ## TV
@@ -31,5 +32,5 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 
 ## Durum
 - Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), ekran kilidinden sonra çalışmaya devam etme (sürüm 7).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).

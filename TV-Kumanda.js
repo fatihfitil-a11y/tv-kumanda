@@ -266,10 +266,10 @@ function send(m){
   if(!pending)setTimeout(function(){if(linked&&queue.indexOf(m)>=0){queue=[];pending=0;state('Kumanda durdu. Kapatıp yeniden aç.',true)}},3000);
   pending++;queue.push(m);
 }
-window.__take=function(){linked=true;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
+window.__take=function(){linked=true;pending=queue.length;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
 /* Ekran gorunurken artar, pencere kapaninca durur. */
 var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
-window.__put=function(replies){replies.forEach(function(r){pending--;receive(r)});return 'ok'};
+window.__put=function(replies){replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
 function state(t,bad){['state','ch-state','key-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
@@ -338,7 +338,7 @@ document.addEventListener('pointerdown',function(e){
   skip=true;stop();fire(b);timer=setTimeout(function(){again(b)},420);
 });
 ['pointerup','pointercancel','blur'].forEach(function(n){addEventListener(n,stop)});
-document.addEventListener('visibilitychange',stop);
+document.addEventListener('visibilitychange',function(){stop();if(!document.hidden&&saved&&!pending)send({t:'check'})}); /* ekrana donunce durumu tazele */
 document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))e.preventDefault()});
 document.addEventListener('click',function(e){
   var o=e.target.closest('[data-open]');if(o){view(o.dataset.open);if(o.dataset.open==='channels')loadChannels(false);return}
@@ -383,7 +383,7 @@ else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive
 </html>
 `;
 
-const VERSION = 6;
+const VERSION = 7;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -679,39 +679,55 @@ async function handle(m) {
 
 const pause = ms => new Promise(done => Timer.schedule(ms, false, () => done()));
 const view = new WebView();
-const start = "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";";
-await view.loadHTML(HTML.replace("/*CFG*/", () => start));
+const page = () => HTML.replace("/*CFG*/", () => "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";");
+await view.loadHTML(page());
 
-let failure = null;
+let failure = null, watch = null;
+// Yanit hic gelmezse beklemeyi keser, yoksa dongu orada kalir.
+async function within(ms, promise) {
+  const late = new Promise((_, no) => { watch = Timer.schedule(ms, false, () => no(new Error("sayfa cevap vermedi"))); });
+  try { return await Promise.race([promise, late]); } finally { watch.invalidate(); }
+}
+const ask = js => within(4000, view.evaluateJavaScript(js, false));
+
 // Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
-async function serve(early) {
-  let errors = 0, tick = -1, still = 0;
+// Ekran kilitlenince ya da baska uygulamaya gecince de sayfa durur: bu kapanma sayilmaz. Betik uykudayken gecen
+// zaman sayilmaz (tur basina en cok 5 sn), uyanikken QUIET kadar hareket yoksa pencere kapanmis demektir.
+const QUIET = 40000;
+async function serve() {
+  let errors = 0, tick = -1, quiet = 0, last = Date.now();
   while (!stop) {
     let got = null;
-    try { got = JSON.parse(await view.evaluateJavaScript("window.__take()", false)); errors = 0; }
-    catch (e) { if (stop) return; failure = e; if (++errors > 40) return; }
+    try { got = JSON.parse(await ask("window.__take()")); errors = 0; }
+    catch (e) { failure = e; errors++; }
     if (stop) return;
-    if (got) { // kapanma haberi hic gelmezse ya da erken gelirse ekranin durmasindan anla
-      still = got.tick === tick ? still + 1 : 0;
-      tick = got.tick;
-      if (still > (early() ? 30 : 150)) return;
-    }
+    const now = Date.now();
+    quiet = got && got.tick !== tick ? 0 : quiet + Math.min(now - last, 5000);
+    last = now;
+    if (got) tick = got.tick;
+    if (quiet > QUIET) return;
     if (got && got.cmds.length) {
       for (const m of got.cmds) {
-        if (stop) return;
         const reply = await handle(m);
         if (stop) return;
-        try { await view.evaluateJavaScript("window.__put(" + JSON.stringify([reply]) + ")", false); } catch (e) { failure = e; }
+        try { await ask("window.__put(" + JSON.stringify([reply]) + ")"); } catch (e) { failure = e; }
+        if (stop) return;
       }
-    } else await pause(60);
+      last = Date.now();
+    } else {
+      // iOS arka planda sayfayi bellekten silebilir: yeniden kur.
+      if (errors && errors % 10 === 0) { try { await within(5000, view.loadHTML(page())); } catch (e) { failure = e; } }
+      if (stop) return;
+      await pause(quiet > 1500 ? 500 : 60);
+    }
   }
 }
-let returnedEarly = false;
-const serving = serve(() => returnedEarly);
+const serving = serve();
 const shownAt = Date.now();
 await Promise.race([view.present(true), serving]);
 // Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
-if (Date.now() - shownAt < 1000) { returnedEarly = true; await serving; }
+if (Date.now() - shownAt < 1000) await serving;
 stop = true;
+if (watch) watch.invalidate();
 if (failure) console.error("TV Kumanda: " + failure);
 Script.complete();

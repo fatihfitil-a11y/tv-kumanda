@@ -200,10 +200,10 @@ function send(m){
   if(!pending)setTimeout(function(){if(linked&&queue.indexOf(m)>=0){queue=[];pending=0;state('Kumanda durdu. Kapatıp yeniden aç.',true)}},3000);
   pending++;queue.push(m);
 }
-window.__take=function(){linked=true;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
+window.__take=function(){linked=true;pending=queue.length;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
 /* Ekran gorunurken artar, pencere kapaninca durur. */
 var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
-window.__put=function(replies){replies.forEach(function(r){pending--;receive(r)});return 'ok'};
+window.__put=function(replies){replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
 function state(t,bad){['state','ch-state','key-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
@@ -272,7 +272,7 @@ document.addEventListener('pointerdown',function(e){
   skip=true;stop();fire(b);timer=setTimeout(function(){again(b)},420);
 });
 ['pointerup','pointercancel','blur'].forEach(function(n){addEventListener(n,stop)});
-document.addEventListener('visibilitychange',stop);
+document.addEventListener('visibilitychange',function(){stop();if(!document.hidden&&saved&&!pending)send({t:'check'})}); /* ekrana donunce durumu tazele */
 document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))e.preventDefault()});
 document.addEventListener('click',function(e){
   var o=e.target.closest('[data-open]');if(o){view(o.dataset.open);if(o.dataset.open==='channels')loadChannels(false);return}
