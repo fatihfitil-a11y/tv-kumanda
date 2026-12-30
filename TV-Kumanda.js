@@ -1,0 +1,642 @@
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// always-run-in-app: true; icon-color: deep-blue; icon-glyph: tv;
+
+// TV Kumanda: Sony BRAVIA (KDL-50W815B) icin ev agi uzerinden kumanda.
+// Kod ve adres bu iPhone'un Anahtar Zinciri'nde durur, yalnizca TV'ye gonderilir.
+
+const HTML = String.raw`<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TV Kumanda</title>
+<style>
+/* fitil-tokens v2 (Apple): tek standart. Sayfada degistirilmez, DESIGN.md ile birlikte guncellenir. */
+:root{
+  --font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  /* bosluk: iki cihazda ortak */
+  --space-2:2px; --space-4:4px; --space-8:8px; --space-12:12px; --space-16:16px;
+  --space-20:20px; --space-24:24px; --space-32:32px; --space-40:40px; --space-48:48px;
+  /* iPhone. 1rem = 17px, iPhone yazi boyutu ayariyla buyur */
+  --text-title:1.6471rem/2rem;          /* 28/34 Title 1 */
+  --text-number:1.2941rem/1.6471rem;    /* 22/28 Title 2 */
+  --text-section:1.1765rem/1.4706rem;   /* 20/25 Title 3 */
+  --text-body:1rem/1.2941rem;           /* 17/22 Body, Headline */
+  --text-secondary:.8824rem/1.1765rem;  /* 15/20 Subhead */
+  --text-label:.7059rem/.9412rem;       /* 12/16 Caption 1 */
+  --size-control:44px; --size-check:24px; --size-mark:14px; --size-icon:18px; --size-toggle:22px; --size-area:88px;
+  --space-line:11px;                    /* ilk satiri kontrolun ortasina hizalar */
+  --radius-card:20px; --radius-field:12px; --radius-button:999px; --radius-tag:6px; --radius-check:999px;
+  /* ortak */
+  --radius-full:999px; --stroke-1:1px; --stroke-2:2px; --stroke-4:4px; --size-dot:8px; --size-bar:4px;
+  --col-read:640px; --col-wide:1200px; --col-card:320px; --col-field:420px; --glass:20px;
+  --gutter:var(--space-16);
+}
+@media (hover:hover) and (pointer:fine){:root{
+  /* Mac */
+  --text-title:22px/26px;      /* Title 1 */
+  --text-number:17px/22px;     /* Title 2 */
+  --text-section:15px/20px;    /* Title 3 */
+  --text-body:13px/16px;       /* Body */
+  --text-secondary:12px/15px;  /* Callout */
+  --text-label:11px/14px;      /* Subheadline */
+  --size-control:28px; --size-check:16px; --size-mark:10px; --size-icon:14px; --size-toggle:14px; --size-area:64px;
+  --space-line:6px;
+  --radius-card:12px; --radius-field:6px; --radius-button:6px; --radius-tag:4px; --radius-check:4px;
+}}
+@media (min-width:640px){:root{--gutter:var(--space-20)}}
+@media (min-width:1024px){:root{--gutter:var(--space-32)}}
+html{font-size:17px;scroll-padding-top:env(safe-area-inset-top,0px)}
+@supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]:not([hidden="until-found"]){display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--text-body) var(--font);overflow-wrap:break-word;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0}
+h1,h2,h3{text-wrap:balance}
+img{max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit;margin:0;border-radius:var(--radius-field)}
+button{cursor:default;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active,summary:active{opacity:.6}
+:focus-visible{outline:var(--stroke-2) solid var(--accent);outline-offset:var(--space-2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* fitil-tokens son */
+/* tema */
+:root{
+  --bg:light-dark(#F2F4F8,#0F1320); --surface:light-dark(#FFFFFF,#171C2C); --well:light-dark(#F2F4F8,#0F1320);
+  --ink:light-dark(#1B2440,#E6E9F2); --muted:light-dark(#566079,#9AA3BD); --line:light-dark(#DCE1EC,#2A3146); --line-strong:light-dark(#7F8AA6,#6B7695);
+  --accent:light-dark(#2A44B8,#93A5FF); --accent-soft:light-dark(#E6EAFA,#232B4D); --on-accent:light-dark(#FFFFFF,#0F1320);
+  --ok:light-dark(#1E7A4E,#5CC98E); --ok-soft:light-dark(#E2F3EA,#173326); --warn:light-dark(#8A4F08,#E8B560); --warn-soft:light-dark(#FBEFD9,#3A2E17);
+  --bad:light-dark(#B3261E,#FF8A80); --bad-soft:light-dark(#FBE4E2,#47201E);
+}
+/* sayfa */
+body{padding-block:var(--space-12) var(--space-12);padding-inline:max(var(--gutter),env(safe-area-inset-left,0px)) max(var(--gutter),env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--col-field);margin:0 auto;display:flex;flex-direction:column;gap:var(--space-16)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:start;gap:var(--space-4) var(--space-8)}
+h1{font:700 var(--text-title) var(--font)}
+.head h1{align-self:center}
+h2{font:600 var(--text-section) var(--font)}
+.meta{font:400 var(--text-secondary) var(--font);color:var(--muted)}
+.state{grid-column:1/-1;min-height:var(--space-40)}
+.state.bad{color:var(--bad)}
+.card{background:var(--surface);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);padding:var(--space-16)}
+.group{display:flex;flex-direction:column;gap:var(--space-8)}
+svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none}
+/* tuslar */
+.btn,.key{border:0;background:var(--accent-soft);color:var(--accent);font:600 var(--text-secondary) var(--font);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.btn{min-height:var(--size-control);padding:var(--space-4) var(--space-16);border-radius:var(--radius-button)}
+.btn.pri,.key.pri{background:var(--accent);color:var(--on-accent)}
+.btn.icon{width:var(--size-control);height:var(--size-control);padding:0;display:grid;place-items:center}
+.key{display:flex;align-items:center;justify-content:center;gap:var(--space-8);min-width:0;padding:var(--space-20) var(--space-4);border-radius:var(--radius-card)}
+[data-rep]{touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.up{grid-area:1/2}.left{grid-area:2/1}.ok{grid-area:2/2}.right{grid-area:2/3}.down{grid-area:3/2}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.col{display:flex;flex-direction:column;gap:var(--space-8);text-align:center}
+.col.grow .key{flex:1;flex-direction:column}
+.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.inputs .btn{padding-inline:var(--space-8);overflow-wrap:anywhere}
+.inputs small{display:block;font:400 var(--text-label) var(--font)}
+/* kanallar */
+.bar{position:sticky;top:0;z-index:1;background:var(--bg);padding-block:var(--space-8);margin-block:calc(-1*var(--space-8));display:flex;flex-direction:column;gap:var(--space-8)}
+.list{padding:0;overflow:hidden}
+.ch{width:100%;min-height:var(--size-control);padding:var(--space-8) var(--space-16);border:0;border-radius:0;background:none;text-align:start;display:grid;grid-template-columns:var(--space-48) minmax(0,1fr) auto;align-items:center;gap:var(--space-8)}
+.ch+.ch{border-top:var(--stroke-1) solid var(--line)}
+.ch .meta{font-variant-numeric:tabular-nums}
+.ch[aria-current=true]{background:var(--accent-soft);font-weight:600}
+.tag{font:600 var(--text-label) var(--font);color:var(--accent)}
+.empty{padding:var(--space-16);color:var(--muted)}
+.btn[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+/* form */
+.form{display:flex;flex-direction:column;gap:var(--space-12)}
+.field{display:flex;flex-direction:column;gap:var(--space-4)}
+.inp{width:100%;height:var(--size-control);padding:0 var(--space-12);border:var(--stroke-1) solid var(--line);background:var(--well)}
+.inp[aria-invalid=true]{border-color:var(--bad)}
+.err{font:400 var(--text-secondary) var(--font);color:var(--bad)}
+.actions{display:flex;justify-content:flex-end;align-items:center;gap:var(--space-8);flex-wrap:wrap}
+</style>
+</head>
+<body>
+<p class="wrap meta" id="boot">Kumanda açılıyor. Bu yazı kalırsa sayfa betiği çalışmadı (A1).</p>
+<main class="wrap" id="remote" hidden>
+  <header class="head">
+    <h1>TV Kumanda</h1>
+    <button class="btn icon" type="button" id="open" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+    <button class="btn icon pri" type="button" data-cmd="power" aria-label="Güç" title="Güç"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.8a8 8 0 1 0 11 0"/></svg></button>
+    <p class="meta state" id="state" role="status">Bağlanıyor</p>
+  </header>
+  <section class="card pad" aria-label="Yön tuşları">
+    <button class="key up" type="button" data-key="Up" data-rep aria-label="Yukarı"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button class="key left" type="button" data-key="Left" data-rep aria-label="Sol"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="key pri ok" type="button" data-key="Confirm">OK</button>
+    <button class="key right" type="button" data-key="Right" data-rep aria-label="Sağ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="key down" type="button" data-key="Down" data-rep aria-label="Aşağı"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+  </section>
+  <section class="two" aria-label="Gezinme">
+    <button class="key" type="button" data-key="Return"><svg viewBox="0 0 24 24"><path d="M9 6l-5 5 5 5M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Geri</button>
+    <button class="key" type="button" data-key="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+  </section>
+  <section class="three" aria-label="Ses ve kanal">
+    <div class="col">
+      <button class="key" type="button" data-key="VolumeUp" data-rep aria-label="Sesi aç"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <span class="meta">Ses</span>
+      <button class="key" type="button" data-key="VolumeDown" data-rep aria-label="Sesi kıs"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="col grow">
+      <button class="key" type="button" data-key="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>Sessiz</button>
+    </div>
+    <div class="col">
+      <button class="key" type="button" data-key="ChannelUp" data-rep aria-label="Sonraki kanal"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+      <span class="meta">Kanal</span>
+      <button class="key" type="button" data-key="ChannelDown" data-rep aria-label="Önceki kanal"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    </div>
+  </section>
+  <section class="inputs" id="inputs" aria-label="Girişler"></section>
+</main>
+
+<main class="wrap" id="channels" hidden>
+  <header class="head">
+    <h1>Kanallar</h1>
+    <button class="btn icon" type="button" id="ch-load" aria-label="Listeyi yenile" title="Listeyi yenile"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
+    <button class="btn" type="button" id="ch-back">Kumanda</button>
+    <p class="meta state" id="ch-state" role="status"></p>
+  </header>
+  <div class="bar">
+    <input class="inp" id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Kanal adı ya da numarası" aria-label="Kanal ara">
+    <div class="two" id="kinds" hidden><button class="btn" type="button" data-kind="tv" aria-pressed="true">TV</button><button class="btn" type="button" data-kind="radio" aria-pressed="false">Radyo</button></div>
+  </div>
+  <section class="card list" id="list" aria-label="Kanal listesi"></section>
+</main>
+
+<main class="wrap" id="setup" hidden>
+  <h1>TV bağlantısı</h1>
+  <form class="card form" id="form" novalidate>
+    <div class="field">
+      <label class="meta" for="ip">TV'nin IP adresi</label>
+      <input class="inp" id="ip" inputmode="decimal" autocomplete="off" autocorrect="off" placeholder="192.168.2.40" aria-describedby="ip-err">
+      <p class="err" id="ip-err" role="alert" hidden></p>
+    </div>
+    <div class="actions"><span class="meta" id="find-state" role="status"></span><button class="btn" type="button" id="find">TV'yi bul</button></div>
+    <div class="field">
+      <label class="meta" for="psk">Pre-Shared Key (TV'de yazdığın kod)</label>
+      <input class="inp" id="psk" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="psk-err">
+      <p class="err" id="psk-err" role="alert" hidden></p>
+    </div>
+    <p class="err" id="form-err" role="alert" hidden></p>
+    <div class="actions"><button class="btn" type="button" id="cancel" hidden>Vazgeç</button><button class="btn pri" type="submit" id="save">Bağlan</button></div>
+  </form>
+  <section class="card group">
+    <h2>TV'de hazırlık</h2>
+    <p class="meta">Ayarlar, Ağ, Ev Ağı Kurulumu, IP Control: Authentication için "Normal and Pre-Shared Key" seç, sonra Pre-Shared Key satırına bir kod yaz.</p>
+    <p class="meta">iPhone yerel ağ izni sorarsa "İzin Ver" seç. Sormadıysa: iPhone Ayarlar, Gizlilik ve Güvenlik, Yerel Ağ, Scriptable.</p>
+  </section>
+  <section class="card group">
+    <h2>Güncelleme</h2>
+    <p class="meta" id="up-state" role="status">Kurulu sürüm okunuyor.</p>
+    <div class="actions"><button class="btn" type="button" id="revert" hidden>Önceki sürüme dön</button><button class="btn" type="button" id="update">Güncelle</button></div>
+  </section>
+</main>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var queue=[],pending=0,saved=false,busy=false,linked=false;
+/* Kopru: Scriptable duzenli olarak __take ile komutlari alir, __put ile yaniti verir. */
+function send(m){
+  if(!pending)setTimeout(function(){if(linked&&queue.indexOf(m)>=0){queue=[];pending=0;state('Kumanda durdu. Kapatıp yeniden aç.',true)}},3000);
+  pending++;queue.push(m);
+}
+window.__take=function(){linked=true;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
+/* Ekran gorunurken artar, pencere kapaninca durur. */
+var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
+window.__put=function(replies){replies.forEach(function(r){pending--;receive(r)});return 'ok'};
+setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
+
+function state(t,bad){['state','ch-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
+function err(id,t){var e=$(id+'-err');e.textContent=t||'';e.hidden=!t;var f=$(id);if(f&&f.tagName==='INPUT'){if(t)f.setAttribute('aria-invalid','true');else f.removeAttribute('aria-invalid')}}
+function view(id){$('boot').hidden=true;['remote','channels','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
+function show(setup){view(setup?'setup':'remote')}
+function inputs(list){
+  var box=$('inputs');box.textContent='';
+  function add(name,sub,data){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=name;if(sub){var s=document.createElement('small');s.textContent=sub;b.appendChild(s)}for(var k in data)b.dataset[k]=data[k];box.appendChild(b)}
+  add('TV','',{cmd:'tv'});
+  list.forEach(function(i){var h='HDMI '+i.port,n=String(i.label||'').replace(' ('+h+')','');add(n||h,n&&n!==h?h:'',{key:'Hdmi'+i.port})});
+  add('Kanallar','',{open:'channels'});
+}
+function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
+function receive(r){
+  if(r.config){$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
+  if(r.state)state(r.state,r.bad);
+  if(r.t==='channels')channels(r);
+  if(r.t==='update'){upBusy=false;$('up-state').textContent=r.msg;$('up-state').className=r.bad?'err':'meta';if(r.backup)$('revert').hidden=false}
+  if(r.t==='play'&&r.uri){playing=r.uri;mark()}
+  if(r.t==='find'){setBusy(false);if(r.ip){$('ip').value=r.ip;err('ip');$('find-state').textContent='Bulundu: '+r.name}else err('ip',"TV bulunamadı. TV açık mı ve aynı Wi-Fi ağında mı bak ya da adresi elle yaz.")}
+  if(r.t==='save'){setBusy(false);if(r.error)err(r.field||'form',r.error)}
+}
+
+/* Kanallar */
+var all=null,playing='',kind='tv',loading=false,failed='';
+function fold(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0131/g,'i')}
+function channels(r){loading=false;failed=r.error||'';if(r.list){all=r.list;playing=r.playing||playing}draw()}
+function loadChannels(fresh){if(loading)return;loading=true;failed='';if(fresh)all=null;draw();send({t:'channels',fresh:!!fresh})}
+function note(t,label,fn){var d=document.createElement('div');d.className='empty form';var p=document.createElement('p');p.textContent=t;d.appendChild(p);if(label){var a=document.createElement('div');a.className='actions';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;a.appendChild(b);d.appendChild(a)}$('list').appendChild(d)}
+function draw(){
+  var box=$('list');box.textContent='';
+  $('kinds').hidden=!(all&&all.some(function(c){return c.radio})&&all.some(function(c){return !c.radio}));
+  if($('kinds').hidden&&all&&all.length)kind=all[0].radio?'radio':'tv';
+  document.querySelectorAll('[data-kind]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===kind))});
+  if(loading&&!all)return note('Kanallar TV\'den okunuyor.');
+  if(failed)return note(failed,'Tekrar dene',function(){loadChannels(true)});
+  if(!all)return;
+  if(!all.length)return note('TV\'de kayıtlı kanal yok. Önce TV\'nin kendi menüsünden kanal araması yap, sonra listeyi yenile.','Yenile',function(){loadChannels(true)});
+  var q=fold($('q').value.trim()),f=document.createDocumentFragment(),n=0;
+  all.forEach(function(c){
+    if((c.radio?'radio':'tv')!==kind||(q&&fold(c.name).indexOf(q)<0&&String(c.no).replace(/^0+/,'').indexOf(q.replace(/^0+(?=.)/,''))!==0))return;
+    var b=document.createElement('button');b.type='button';b.className='ch';b.dataset.uri=c.uri;
+    [['meta',String(c.no).replace(/^0+(?=.)/,'')],['',c.name],['tag','']].forEach(function(x){var s=document.createElement('span');s.className=x[0];s.textContent=x[1];b.appendChild(s)});
+    f.appendChild(b);n++;
+  });
+  if(!n)return note('Aramaya uyan kanal yok.','Aramayı temizle',function(){$('q').value='';draw()});
+  box.appendChild(f);mark();
+}
+function mark(){document.querySelectorAll('.ch').forEach(function(b){var on=b.dataset.uri===playing;if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');b.lastChild.textContent=on?'Açık':''})}
+$('ch-back').onclick=function(){show(false)};
+$('ch-load').onclick=function(){loadChannels(true)};
+$('q').oninput=draw;
+$('kinds').onclick=function(e){if(e.target.dataset.kind){kind=e.target.dataset.kind;draw()}};
+$('list').onclick=function(e){var b=e.target.closest('.ch');if(!b)return;if(document.activeElement===$('q'))$('q').blur();state('Açılıyor: '+b.children[1].textContent);send({t:'play',uri:b.dataset.uri,name:b.children[1].textContent})};
+
+/* Tuslar. Basili tutunca tekrar eder, onceki komut bitmeden yenisi gitmez. */
+var timer=null,skip=false;
+function fire(b){send(b.dataset.cmd?{t:b.dataset.cmd}:{t:'key',key:b.dataset.key})}
+function stop(){clearTimeout(timer);timer=null}
+function again(b){timer=setTimeout(function(){if(!pending)fire(b);again(b)},180)}
+document.addEventListener('pointerdown',function(e){
+  skip=false;var b=e.target.closest&&e.target.closest('[data-rep]');if(!b||e.button)return;
+  skip=true;stop();fire(b);timer=setTimeout(function(){again(b)},420);
+});
+['pointerup','pointercancel','blur'].forEach(function(n){addEventListener(n,stop)});
+document.addEventListener('visibilitychange',stop);
+document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))e.preventDefault()});
+document.addEventListener('click',function(e){
+  if(e.target.closest('[data-open]')){view('channels');loadChannels(false);return}
+  var b=e.target.closest('[data-key],[data-cmd]');if(!b)return;
+  if(b.hasAttribute('data-rep')&&skip){skip=false;return}
+  fire(b);
+});
+
+/* Guncelleme */
+var upBusy=false;
+function up(revert){if(upBusy)return;upBusy=true;$('up-state').className='meta';$('up-state').textContent=revert?'Önceki sürüm yükleniyor':'Yeni sürüm aranıyor';send({t:'update',revert:revert})}
+$('update').onclick=function(){up(false)};
+$('revert').onclick=function(){up(true)};
+
+/* Ayarlar */
+$('open').onclick=function(){err('ip');err('psk');err('form');show(true)};
+$('cancel').onclick=function(){show(false)};
+var okIp=function(){
+  var v=$('ip').value.trim().replace(/,/g,'.');$('ip').value=v;
+  var p=v.split('.'),good=p.length===4&&p.every(function(x){return /^\d{1,3}$/.test(x)&&+x<256});
+  var home=good&&(p[0]==='10'||(p[0]==='192'&&p[1]==='168')||(p[0]==='172'&&+p[1]>15&&+p[1]<32));
+  err('ip',home?'':"Adresi 192.168.2.40 gibi yaz ya da TV'yi bul düğmesine bas.");return home;
+};
+$('ip').oninput=function(){if($('ip').hasAttribute('aria-invalid'))err('ip')};
+$('psk').oninput=function(){err('psk')};
+$('find').onclick=function(){if(busy)return;err('ip');setBusy('find');send({t:'find',ip:$('ip').value.trim()})};
+$('form').onsubmit=function(e){
+  e.preventDefault();if(busy)return;err('form');
+  var a=okIp(),psk=$('psk').value.trim(),b=!!psk||saved;err('psk',b?'':"TV'de belirlediğin kodu yaz.");
+  if(!a||!b){$(a?'psk':'ip').focus();return}
+  setBusy('save');send({t:'save',ip:$('ip').value,psk:psk});
+};
+inputs([1,2,3,4].map(function(n){return{port:n,label:'HDMI '+n}}));
+/*CFG*/
+if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:['Das Erste HD','ZDF HD','rbb Fernsehen Berlin','RTL','SAT.1','ProSieben','3sat','ARTE','KiKA','TRT 1','Bayerisches Fernsehen Süd mit einem sehr langen Namen'].map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
+else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive({config:window.__cfg});
+})();
+</script>
+</body>
+</html>
+`;
+
+const VERSION = 5;
+const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
+const KC = "tv-kumanda";
+const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
+// Yedek kodlar. TV kendi listesini verirse o kullanilir.
+const CODES = {
+  Power: "AAAAAQAAAAEAAAAVAw==", PowerOff: "AAAAAQAAAAEAAAAvAw==", TvPower: "AAAAAQAAAAEAAAAuAw==",
+  Up: "AAAAAQAAAAEAAAB0Aw==", Down: "AAAAAQAAAAEAAAB1Aw==", Left: "AAAAAQAAAAEAAAA0Aw==", Right: "AAAAAQAAAAEAAAAzAw==",
+  Confirm: "AAAAAQAAAAEAAABlAw==", Return: "AAAAAgAAAJcAAAAjAw==", Home: "AAAAAQAAAAEAAABgAw==",
+  VolumeUp: "AAAAAQAAAAEAAAASAw==", VolumeDown: "AAAAAQAAAAEAAAATAw==", Mute: "AAAAAQAAAAEAAAAUAw==",
+  Tv: "AAAAAQAAAAEAAAAkAw==",
+  ChannelUp: "AAAAAQAAAAEAAAAQAw==", ChannelDown: "AAAAAQAAAAEAAAARAw==",
+  Hdmi1: "AAAAAgAAABoAAABaAw==", Hdmi2: "AAAAAgAAABoAAABbAw==", Hdmi3: "AAAAAgAAABoAAABcAw==", Hdmi4: "AAAAAgAAABoAAABdAw==",
+};
+const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "HDMI " + n }));
+const NO_ANSWER = "TV cevap vermiyor. TV açık ve aynı Wi-Fi ağında mı?";
+const BAD_KEY = "TV kodu kabul etmedi. Ayarlar'dan Pre-Shared Key'i kontrol et.";
+
+let cfg = null;
+let stop = false; // kumanda kapaninca true olur, calisan her sey durur
+try { if (Keychain.contains(KC)) cfg = JSON.parse(Keychain.get(KC)); } catch (e) { cfg = null; }
+
+class TvError extends Error { constructor(kind, msg) { super(msg || kind); this.kind = kind; } }
+
+async function post(ip, path, headers, body, timeout) {
+  const r = new Request("http://" + ip + path);
+  r.method = "POST";
+  r.headers = headers;
+  r.body = body;
+  r.timeoutInterval = timeout || 4;
+  r.allowInsecureRequest = true;
+  let text;
+  try { text = await r.loadString(); } catch (e) { throw new TvError("net", String(e)); }
+  const status = r.response && r.response.statusCode;
+  if (!status) throw new TvError("net");
+  return { status, text: text || "" };
+}
+
+async function rest(c, service, method, params, timeout) {
+  const headers = { "Content-Type": "application/json; charset=UTF-8" };
+  if (c.psk) headers["X-Auth-PSK"] = c.psk;
+  const res = await post(c.ip, "/sony/" + service, headers, JSON.stringify({ method, id: 1, params: params || [], version: "1.0" }), timeout);
+  if (res.status === 401 || res.status === 403) throw new TvError("auth");
+  let j;
+  try { j = JSON.parse(res.text); } catch (e) { throw new TvError("api", "HTTP " + res.status); }
+  if (j.error) throw new TvError(j.error[0] === 401 || j.error[0] === 403 ? "auth" : "api", String(j.error));
+  return j.result || j.results || [];
+}
+
+async function ircc(c, key) {
+  const code = (c.codes && c.codes[key]) || CODES[key];
+  if (!code) throw new TvError("api", key);
+  const xml = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:X_SendIRCC xmlns:u="' + IRCC_NS + '"><IRCCCode>' + code + "</IRCCCode></u:X_SendIRCC></s:Body></s:Envelope>";
+  const headers = { "Content-Type": "text/xml; charset=UTF-8", SOAPACTION: '"' + IRCC_NS + '#X_SendIRCC"', "X-Auth-PSK": c.psk };
+  // Eski modeller /sony/IRCC, yeniler /sony/ircc bekliyor.
+  let res = await post(c.ip, c.path || "/sony/IRCC", headers, xml);
+  if (res.status === 404) {
+    const other = (c.path || "/sony/IRCC") === "/sony/IRCC" ? "/sony/ircc" : "/sony/IRCC";
+    res = await post(c.ip, other, headers, xml);
+    if (res.status === 200) { c.path = other; store(); }
+  }
+  if (res.status === 401 || res.status === 403) throw new TvError("auth");
+  if (res.status !== 200) throw new TvError("api", "HTTP " + res.status);
+}
+
+function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup() });
+const connected = c => "Bağlı: " + (c.model || c.ip);
+function explain(e) {
+  if (e.kind === "net") return { state: NO_ANSWER, bad: true };
+  if (e.kind === "auth") return { state: BAD_KEY, bad: true };
+  return { state: "TV bu komutu şu an kabul etmedi.", bad: true };
+}
+
+async function powerState(c) {
+  const r = await rest(c, "system", "getPowerStatus");
+  return r[0] && r[0].status;
+}
+async function check() {
+  try {
+    const p = await powerState(cfg);
+    return { state: p && p !== "active" ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
+  } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
+}
+
+async function power() {
+  let p = null;
+  try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
+  if (p === "active") { await ircc(cfg, "PowerOff"); return { state: "TV kapatılıyor" }; }
+  if (!p) { await ircc(cfg, "Power"); return { state: "Güç komutu gönderildi" }; }
+  try { await rest(cfg, "system", "setPowerStatus", [{ status: true }]); }
+  catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "TvPower"); }
+  return { state: "TV açılıyor" };
+}
+
+async function connect(m) {
+  const c = { ip: m.ip, psk: m.psk || (cfg && cfg.psk) || "" };
+  let info;
+  // getSystemInformation kod istiyor, yani kodun dogrulugu burada anlasilir.
+  try { info = await rest(c, "system", "getSystemInformation", [], 6); }
+  catch (e) {
+    if (e.kind === "net") return { field: "ip", error: "Bu adresten cevap gelmedi. TV açık mı bak, yerel ağ iznini kontrol et, sonra tekrar bağlan." };
+    if (e.kind === "auth") return { field: "psk", error: "TV bu kodu kabul etmedi. TV'deki Pre-Shared Key ile aynı mı bak." };
+    return { field: "ip", error: "Bu adreste kumandayı destekleyen bir Sony TV bulunamadı (" + e.message + ")." };
+  }
+  c.model = info[0] && info[0].model;
+  try {
+    const list = (await rest(c, "system", "getRemoteControllerInfo"))[1] || [];
+    c.codes = {};
+    for (const k of list) if (CODES[k.name]) c.codes[k.name] = k.value;
+  } catch (e) { c.codes = {}; }
+  try {
+    const found = [];
+    for (const i of (await rest(c, "avContent", "getCurrentExternalInputsStatus"))[0] || []) {
+      const p = /^extInput:hdmi\?port=([1-4])$/.exec(i.uri || "");
+      if (p) found.push({ port: +p[1], label: i.label || "" });
+    }
+    if (found.length) c.inputs = found;
+  } catch (e) {}
+  cfg = c;
+  store();
+  return { config: pageConfig() };
+}
+
+async function find(hint) {
+  const nets = ["192.168.2", "192.168.178", "192.168.1", "192.168.0"];
+  const own = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\./.exec(hint || "");
+  if (own) nets.unshift(own[1]);
+  for (const net of [...new Set(nets)]) {
+    if (stop) break;
+    let next = 1, hit = null;
+    const worker = async () => {
+      while (!stop && !hit && next < 255) {
+        const ip = net + "." + next++;
+        try {
+          const r = await rest({ ip }, "system", "getInterfaceInformation", [], 1.5);
+          if (r[0] && !hit) hit = { ip, name: r[0].modelName || r[0].productName || "Sony TV" };
+        } catch (e) {}
+      }
+    };
+    await Promise.all(Array.from({ length: 64 }, worker));
+    if (hit) return hit;
+  }
+  return {};
+}
+
+// TV'nin kendi yayinina gec. Once kumandanin TV tusu, olmazsa dogrudan yayin adresi.
+async function toTv() {
+  try { await ircc(cfg, "Tv"); } catch (e) { if (e.kind !== "api") throw e; }
+  await pause(1200);
+  if (/^tv:/.test(await playingUri())) return { state: "TV yayını açık" };
+  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: "tv:" }]); return { state: "TV yayını açılıyor" }; }
+  catch (e) { if (e.kind !== "api") throw e; }
+  const saved = readChannels();
+  if (saved && saved.length) { await rest(cfg, "avContent", "setPlayContent", [{ uri: saved[0].uri }]); return { state: "Açılıyor: " + saved[0].name }; }
+  return { state: "TV yayınına geçilemedi. Kanallar menüsünden bir kanal seç.", bad: true };
+}
+
+async function playingUri() {
+  try { const r = await rest(cfg, "avContent", "getPlayingContentInfo"); return (r[0] && r[0].uri) || ""; }
+  catch (e) { if (e.kind !== "api") throw e; return ""; }
+}
+
+const channelFile = () => { const f = FileManager.local(); return [f, f.joinPath(f.libraryDirectory(), "tv-kumanda-kanallar.json")]; };
+function readChannels() {
+  try { const [f, p] = channelFile(); if (!f.fileExists(p)) return null; const d = JSON.parse(f.readString(p)); return d.model === cfg.model ? d.list : null; }
+  catch (e) { return null; }
+}
+function saveChannels(list) { try { const [f, p] = channelFile(); f.writeString(p, JSON.stringify({ model: cfg.model, list })); } catch (e) {} }
+
+async function readFromTv() {
+  const list = [], seen = new Set();
+  const sources = (await rest(cfg, "avContent", "getSourceList", [{ scheme: "tv" }]))[0] || [];
+  for (const s of sources) {
+    let at = 0;
+    for (let page = 0; !stop && page < 60; page++) {
+      let items;
+      try { items = (await rest(cfg, "avContent", "getContentList", [{ source: s.source, stIdx: at, cnt: 50, type: "" }], 8))[0] || []; }
+      catch (e) { if (e.kind !== "api") throw e; break; } // bos kaynak ya da listenin sonu
+      let fresh = 0;
+      for (const i of items) {
+        if (!i.uri || seen.has(i.uri)) continue;
+        seen.add(i.uri); fresh++;
+        if (i.title && i.title.trim()) list.push({ uri: i.uri, no: i.dispNum || "", name: i.title.trim(), ...(/radio/i.test(i.programMediaType || "") ? { radio: true } : {}) });
+      }
+      if (!fresh) break;
+      const last = items[items.length - 1].index;
+      at = typeof last === "number" && last >= at ? last + 1 : at + items.length;
+    }
+  }
+  return list;
+}
+
+async function channels(fresh) {
+  let list = fresh ? null : readChannels();
+  try {
+    if (!list || !list.length) { list = await readFromTv(); if (list.length) saveChannels(list); }
+  } catch (e) {
+    return { ...explain(e), error: e.kind === "api" ? "TV kanal listesini vermedi. TV'yi bir kez TV yayınına geçirip tekrar dene." : explain(e).state };
+  }
+  let playing = "";
+  try { playing = await playingUri(); } catch (e) { return { list, ...explain(e) }; }
+  return { list, playing, state: list.length ? list.length + " kanal. Açmak için dokun." : connected(cfg) };
+}
+
+async function play(m) {
+  if (!/^tv:/.test(m.uri || "")) return {};
+  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: m.uri }]); }
+  catch (e) { if (e.kind !== "api") throw e; return { state: "Açılamadı: " + m.name + ". Liste eskiyse yenile.", bad: true }; }
+  return { t: "play", uri: m.uri, state: "Açık: " + m.name };
+}
+
+// Guncelleme: yalnizca dugmeye basilinca calisir. Yeni kod denetlenmeden dosyaya yazilmaz.
+const backupFile = () => { const f = FileManager.local(); return [f, f.joinPath(f.libraryDirectory(), "tv-kumanda-onceki.js")]; };
+function hasBackup() { try { const [f, p] = backupFile(); return f.fileExists(p); } catch (e) { return false; } }
+function versionOf(code) { const v = /^const VERSION = (\d+);$/m.exec(code || ""); return v ? +v[1] : 0; }
+function broken(code) {
+  if (!code.startsWith("// Variables used by Scriptable.") || !versionOf(code) || !code.trimEnd().endsWith("Script.complete();")) return true;
+  try { new (Object.getPrototypeOf(async function () {}).constructor)(code); return false; }
+  catch (e) { return e instanceof SyntaxError; }
+}
+function ownFile() {
+  let f = FileManager.local();
+  const p = module.filename;
+  if (f.isFileStoredIniCloud(p)) f = FileManager.iCloud();
+  return [f, p];
+}
+async function download() {
+  const sources = [["https://api.github.com/repos/" + REPO + "/contents/" + FILE, { Accept: "application/vnd.github.raw+json" }], ["https://raw.githubusercontent.com/" + REPO + "/main/" + FILE, {}]];
+  for (const [url, headers] of sources) {
+    try {
+      const r = new Request(url);
+      r.headers = headers;
+      r.timeoutInterval = 15;
+      const code = await r.loadString();
+      if (r.response && r.response.statusCode === 200) return code;
+    } catch (e) {}
+  }
+  return null;
+}
+async function update(revert) {
+  const say = (msg, bad) => ({ t: "update", msg, bad: !!bad, backup: hasBackup() });
+  let code;
+  if (revert) {
+    const [f, p] = backupFile();
+    code = f.fileExists(p) ? f.readString(p) : null;
+    if (!code) return say("Kayıtlı önceki sürüm yok.", true);
+  } else {
+    code = await download();
+    if (!code) return say("Yeni sürüme ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.", true);
+  }
+  if (broken(code)) return say("Gelen dosya eksik ya da bozuk. Kurulmadı, eski sürüm duruyor.", true);
+  const v = versionOf(code);
+  if (!revert && v <= VERSION) return say("Sürüm " + VERSION + " kurulu, en yenisi bu.");
+  try {
+    const [f, p] = ownFile();
+    const old = f.readString(p);
+    if (!revert) { const [bf, bp] = backupFile(); bf.writeString(bp, old); }
+    f.writeString(p, code);
+    if (f.readString(p) !== code) { f.writeString(p, old); return say("Dosya yazılamadı, eski sürüm duruyor.", true); }
+  } catch (e) { return say("Dosya yazılamadı: " + e.message, true); }
+  return say("Sürüm " + v + " kuruldu. Kumandayı kapatıp yeniden aç.");
+}
+
+async function handle(m) {
+  try {
+    if (m.t === "find") return { t: "find", ...(await find(m.ip)) };
+    if (m.t === "save") return { t: "save", ...(await connect(m)) };
+    if (m.t === "update") return await update(!!m.revert);
+    if (!cfg) return {};
+    if (m.t === "check") return await check();
+    if (m.t === "power") return await power();
+    if (m.t === "tv") return await toTv();
+    if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
+    if (m.t === "play") return await play(m);
+    if (m.t === "key") { await ircc(cfg, m.key); return { state: connected(cfg) }; }
+    return {};
+  } catch (e) { return { t: m.t, ...explain(e), ...(m.t === "save" ? { error: "Bağlanılamadı: " + e.message } : {}) }; }
+}
+
+const pause = ms => new Promise(done => Timer.schedule(ms, false, () => done()));
+const view = new WebView();
+const start = "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";";
+await view.loadHTML(HTML.replace("/*CFG*/", () => start));
+
+let failure = null;
+// Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
+async function serve(early) {
+  let errors = 0, tick = -1, still = 0;
+  while (!stop) {
+    let got = null;
+    try { got = JSON.parse(await view.evaluateJavaScript("window.__take()", false)); errors = 0; }
+    catch (e) { if (stop) return; failure = e; if (++errors > 40) return; }
+    if (stop) return;
+    if (got) { // kapanma haberi hic gelmezse ya da erken gelirse ekranin durmasindan anla
+      still = got.tick === tick ? still + 1 : 0;
+      tick = got.tick;
+      if (still > (early() ? 30 : 150)) return;
+    }
+    if (got && got.cmds.length) {
+      for (const m of got.cmds) {
+        if (stop) return;
+        const reply = await handle(m);
+        if (stop) return;
+        try { await view.evaluateJavaScript("window.__put(" + JSON.stringify([reply]) + ")", false); } catch (e) { failure = e; }
+      }
+    } else await pause(60);
+  }
+}
+let returnedEarly = false;
+const serving = serve(() => returnedEarly);
+const shownAt = Date.now();
+await Promise.race([view.present(true), serving]);
+// Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
+if (Date.now() - shownAt < 1000) { returnedEarly = true; await serving; }
+stop = true;
+if (failure) console.error("TV Kumanda: " + failure);
+Script.complete();
