@@ -22,6 +22,7 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - `evaluateJavaScript(..., true)` (completion) ile kurulan köprü iPhone'da siyah ekran verdi. Şimdi sayfa `__take` ve `__put` ile düz metin olarak yoklanıyor.
 - Kumanda kapanınca betik hemen durmalı, yoksa Scriptable'da dönen simge kalıyor ve yeniden açılamıyor. `stop` değişkeni bunun için.
 - Ekran kilitlenince ya da uygulama değişince sayfa donar, bu kapanma değildir. Sürüm 6 ve öncesi bunu kapanma sanıp duruyordu. Şimdi `QUIET` kadar uyanık süre hareketsizlik gerekiyor, asıl kapanma haberi `present()`'ten gelir.
+- Sürüm 7 kilit açılınca yanlış "Kumanda durdu" alarmı verebiliyordu (uykuda kaybolan çağrı, testte canlandırıldı). Sürüm 8'de önce "Yeniden bağlanıyor" çıkar, gerçekten durursa kod yazar: sürüm / son yoklamadan beri sn / hareketsiz sn / üst üste hata.
 - Kullanıcı iCloud Drive kullanmıyor, betik yerel dosya olarak duruyor.
 
 ## TV
@@ -31,6 +32,6 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
 
 ## Durum
-- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), ekran kilidinden sonra çalışmaya devam etme (sürüm 7).
+- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor.
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), ekran kilidinden sonra çalışmaya devam etme (sürüm 7'de yine "Kumanda durdu" göründü, sürüm 8 denenmeli).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).

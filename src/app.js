@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 7;
+const VERSION = 8;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -312,24 +312,26 @@ async function within(ms, promise) {
   const late = new Promise((_, no) => { watch = Timer.schedule(ms, false, () => no(new Error("sayfa cevap vermedi"))); });
   try { return await Promise.race([promise, late]); } finally { watch.invalidate(); }
 }
-const ask = js => within(4000, view.evaluateJavaScript(js, false));
+const ask = js => within(1500, view.evaluateJavaScript(js, false));
 
 // Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
 // Ekran kilitlenince ya da baska uygulamaya gecince de sayfa durur: bu kapanma sayilmaz. Betik uykudayken gecen
-// zaman sayilmaz (tur basina en cok 5 sn), uyanikken QUIET kadar hareket yoksa pencere kapanmis demektir.
-const QUIET = 40000;
+// zaman sayilmaz (tur basina en cok 5 sn), uyanikken bu kadar hareket yoksa pencere kapanmis demektir.
+// present() hala bekliyorsa kapanmayi kendisi haber verir, OPEN yalnizca son care. Erken donduyse tek isaret QUIET.
+const QUIET = 40000, OPEN = 900000;
+let early = false;
 async function serve() {
   let errors = 0, tick = -1, quiet = 0, last = Date.now();
   while (!stop) {
     let got = null;
-    try { got = JSON.parse(await ask("window.__take()")); errors = 0; }
+    try { got = JSON.parse(await ask("window.__take(" + Math.round(quiet / 1000) + "," + errors + ")")); errors = 0; }
     catch (e) { failure = e; errors++; }
     if (stop) return;
     const now = Date.now();
     quiet = got && got.tick !== tick ? 0 : quiet + Math.min(now - last, 5000);
     last = now;
     if (got) tick = got.tick;
-    if (quiet > QUIET) return;
+    if (quiet > (early ? QUIET : OPEN)) return;
     if (got && got.cmds.length) {
       for (const m of got.cmds) {
         const reply = await handle(m);
@@ -350,7 +352,7 @@ const serving = serve();
 const shownAt = Date.now();
 await Promise.race([view.present(true), serving]);
 // Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
-if (Date.now() - shownAt < 1000) await serving;
+if (Date.now() - shownAt < 1000) { early = true; await serving; }
 stop = true;
 if (watch) watch.invalidate();
 if (failure) console.error("TV Kumanda: " + failure);

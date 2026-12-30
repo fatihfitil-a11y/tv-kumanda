@@ -262,14 +262,27 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
 var $=function(id){return document.getElementById(id)};
 var queue=[],pending=0,saved=false,busy=false,linked=false;
 /* Kopru: Scriptable duzenli olarak __take ile komutlari alir, __put ile yaniti verir. */
-function send(m){
-  if(!pending)setTimeout(function(){if(linked&&queue.indexOf(m)>=0){queue=[];pending=0;state('Kumanda durdu. Kapatıp yeniden aç.',true)}},3000);
-  pending++;queue.push(m);
-}
-window.__take=function(){linked=true;pending=queue.length;return JSON.stringify({tick:tick,cmds:queue.splice(0)})};
+function send(m){m.at=Date.now();pending++;queue.push(m)}
+/* Betik cevap vermezse: once bekler, sonra durdugunu nedeniyle yazar. Cevap gelince kendiliginden toparlar.
+   Kod: surum / son yoklamadan beri sn / hareketsiz sn / ust uste hata */
+var ver='',heard=0,quietFor=0,fails=0,lost=0;
+function drop(){queue=queue.filter(function(m){return ['key','power','tv','play'].indexOf(m.t)<0});pending=queue.length} /* eski tuslar sonradan gitmesin */
+setInterval(function(){
+  if(!linked)return;
+  var now=Date.now(),busyScript=pending>queue.length&&now-heard<60000;
+  if(!lost&&queue.length&&!busyScript&&now-Math.max(queue[0].at,heard)>2500){lost=now;state('Yeniden bağlanıyor')}
+  if(!lost)return;
+  drop();
+  if(now-lost>8000)state('Kumanda durdu. Kapatıp yeniden aç. (Kod: '+[ver,Math.round((now-heard)/1000),quietFor,fails].join('/')+')',true);
+},500);
+window.__take=function(q,e){
+  linked=true;heard=Date.now();quietFor=q||0;fails=e||0;
+  if(lost){lost=0;drop();if(saved)send({t:'check'})}
+  pending=queue.length;return JSON.stringify({tick:tick,cmds:queue.splice(0)});
+};
 /* Ekran gorunurken artar, pencere kapaninca durur. */
 var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
-window.__put=function(replies){replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
+window.__put=function(replies){heard=Date.now();replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
 function state(t,bad){['state','ch-state','key-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
@@ -285,7 +298,7 @@ function inputs(list){
 }
 function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
 function receive(r){
-  if(r.config){$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
+  if(r.config){ver=r.config.version;$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
   if(r.config)$('apps').hidden=!r.config.apps;
   if('apps' in r)$('apps').hidden=!r.apps;
   if(r.state)state(r.state,r.bad);
@@ -383,7 +396,7 @@ else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive
 </html>
 `;
 
-const VERSION = 7;
+const VERSION = 8;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -688,24 +701,26 @@ async function within(ms, promise) {
   const late = new Promise((_, no) => { watch = Timer.schedule(ms, false, () => no(new Error("sayfa cevap vermedi"))); });
   try { return await Promise.race([promise, late]); } finally { watch.invalidate(); }
 }
-const ask = js => within(4000, view.evaluateJavaScript(js, false));
+const ask = js => within(1500, view.evaluateJavaScript(js, false));
 
 // Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
 // Ekran kilitlenince ya da baska uygulamaya gecince de sayfa durur: bu kapanma sayilmaz. Betik uykudayken gecen
-// zaman sayilmaz (tur basina en cok 5 sn), uyanikken QUIET kadar hareket yoksa pencere kapanmis demektir.
-const QUIET = 40000;
+// zaman sayilmaz (tur basina en cok 5 sn), uyanikken bu kadar hareket yoksa pencere kapanmis demektir.
+// present() hala bekliyorsa kapanmayi kendisi haber verir, OPEN yalnizca son care. Erken donduyse tek isaret QUIET.
+const QUIET = 40000, OPEN = 900000;
+let early = false;
 async function serve() {
   let errors = 0, tick = -1, quiet = 0, last = Date.now();
   while (!stop) {
     let got = null;
-    try { got = JSON.parse(await ask("window.__take()")); errors = 0; }
+    try { got = JSON.parse(await ask("window.__take(" + Math.round(quiet / 1000) + "," + errors + ")")); errors = 0; }
     catch (e) { failure = e; errors++; }
     if (stop) return;
     const now = Date.now();
     quiet = got && got.tick !== tick ? 0 : quiet + Math.min(now - last, 5000);
     last = now;
     if (got) tick = got.tick;
-    if (quiet > QUIET) return;
+    if (quiet > (early ? QUIET : OPEN)) return;
     if (got && got.cmds.length) {
       for (const m of got.cmds) {
         const reply = await handle(m);
@@ -726,7 +741,7 @@ const serving = serve();
 const shownAt = Date.now();
 await Promise.race([view.present(true), serving]);
 // Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
-if (Date.now() - shownAt < 1000) await serving;
+if (Date.now() - shownAt < 1000) { early = true; await serving; }
 stop = true;
 if (watch) watch.invalidate();
 if (failure) console.error("TV Kumanda: " + failure);

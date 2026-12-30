@@ -41,9 +41,9 @@ class Req{constructor(u){this.url=u}async loadString(){const u=new URL(this.url)
   this.response={statusCode:r.status};return r.text()}}
 class WV{async loadHTML(h){page=await br.newPage({viewport:{width:390,height:760},hasTouch:true,isMobile:true});page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4000);await page.setContent(h)}
   present(){if(mode==='erken')return Promise.resolve();if(mode==='habersiz')return new Promise(()=>{});return new Promise(r=>closeView=()=>{gone=true;r()})}
-  async evaluateJavaScript(js,cb){evals++;if(mode==='kopuk'||(gone&&hang))return new Promise(()=>{});const v=await page.evaluate(js=>(0,eval)(js),js);if(v===undefined)throw Error('unsupported type');return v}}
+  async evaluateJavaScript(js,cb){evals++;if(mode==='kayip'){mode='';return new Promise(()=>{})}if(mode==='kopuk'||(gone&&hang))return new Promise(()=>{});const v=await page.evaluate(js=>(0,eval)(js),js);if(v===undefined)throw Error('unsupported type');return v}}
 const AF=Object.getPrototypeOf(async()=>{}).constructor;
-const run=(quiet)=>(gone=false,0)||new AF('WebView','Request','Keychain','Script','Timer','FileManager','module',fs.readFileSync('TV-Kumanda.js','utf8').replace('const QUIET = 40000;',m=>quiet?`const QUIET = ${quiet};`:m))(WV,Req,Keychain,{complete(){}},Timer,FileManager,{filename:SELF});
+const run=(quiet)=>(gone=false,0)||new AF('WebView','Request','Keychain','Script','Timer','FileManager','module',fs.readFileSync('TV-Kumanda.js','utf8').replace('const QUIET = 40000, OPEN = 900000;',m=>quiet?`const QUIET = ${quiet}, OPEN = ${quiet};`:m))(WV,Req,Keychain,{complete(){}},Timer,FileManager,{filename:SELF});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let n=0,bad=0;
 const ok=(t,c,x='')=>{n++;if(!c)bad++;console.log(c?'TAMAM':'HATA ',t,c?'':x)};
 const st=()=>page.textContent('#state');
@@ -109,12 +109,13 @@ await page.screenshot({path:'onizleme/calisan.png'});const o=await page.evaluate
 await wait(600);closeView();await p;
 }else{
 kc.set('tv-kumanda',JSON.stringify({ip:TVIP,psk:PSK,model:'KDL-50W815B'}));
-mode='habersiz';p=run(4000);await wait(1300);await page.evaluate(()=>{window.requestAnimationFrame=()=>0});ok('kapanma haberi gelmese de biter',await Promise.race([p.then(()=>1),wait(15000)])===1);await page.tap('[data-key=Home]');await wait(3200);ok('duran betik sessiz kalmaz',/Kumanda durdu/.test(await st()));mode='';
+mode='habersiz';p=run(4000);await wait(1300);await page.evaluate(()=>{window.requestAnimationFrame=()=>0});ok('kapanma haberi gelmese de biter',await Promise.race([p.then(()=>1),wait(15000)])===1);await page.tap('[data-key=Home]');await wait(2900);ok('once yeniden baglaniyor der',await st()==='Yeniden bağlanıyor',await st());await wait(8500);ok('duran betik nedenini yazar',/^Kumanda durdu.*Kod: \d+\/\d+\/\d+\/\d+\)$/.test(await st()));mode='';
 mode='erken';p=run(1500);await wait(700);await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==');ok('present erken bitse de calisir',await st()==='Bağlı: KDL-50W815B');await wait(2500);ok('ekran acikken durmaz',await Promise.race([p.then(()=>1),wait(50)])!==1);await page.evaluate(()=>{window.requestAnimationFrame=()=>0});ok('erken donuste de kapaninca biter',await Promise.race([p.then(()=>1),wait(4500)])===1);
 mode='';p=run();await wait(1300);
 const sleep=()=>page.evaluate(()=>{window.__raf=window.requestAnimationFrame;window.requestAnimationFrame=f=>{window.__held=f;return 0}});const wake=()=>page.evaluate(()=>{window.requestAnimationFrame=window.__raf;if(window.__held)requestAnimationFrame(window.__held);document.dispatchEvent(new Event('visibilitychange'))});
 await sleep();await wait(14000);await wake();await wait(700);await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==');ok('ekran kilidinden sonra calisir',await st()==='Bağlı: KDL-50W815B',await st());
-mode='kopuk';await wait(5000);mode='';await wait(4500);await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==');ok('kopan yoklama kendini toparlar',await Promise.race([p.then(()=>1),wait(50)])!==1);
+await sleep();await wait(1000);mode='kayip';while(mode)await wait(5);await wake();const gor=[];for(let i=0;i<60;i++){gor.push(await st());await wait(100)}ok('uykuda kaybolan cagri yanlis alarm vermez',!gor.some(x=>/durdu/.test(x))&&gor.at(-1)==='Bağlı: KDL-50W815B',[...new Set(gor)].join(' | '));
+mode='kopuk';await wait(500);await page.tap('[data-key=VolumeUp]');tv.log=[];await wait(4500);mode='';await wait(2500);ok('gecikmis tus sonradan gitmez',!tv.log.length&&await st()==='Bağlı: KDL-50W815B',await st()+tv.log);await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==');ok('kopan yoklama kendini toparlar',await Promise.race([p.then(()=>1),wait(50)])!==1);
 {const eski=page;await page.goto('about:blank');for(let i=0;i<60&&page===eski;i++)await wait(100);await wait(900);ok('iOS sayfayi silerse yeniden kurulur',page!==eski&&await page.isVisible('#remote'));if(page!==eski)await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==')}
 closeView();ok('sonra kapaninca yine hemen biter',await Promise.race([p.then(()=>1),wait(300)])===1);
 mode='kopuk';run();await wait(5400);ok('kopru yoksa siyah kalmaz, soyler',/B1/.test(await st())&&await page.isVisible('#remote'));
