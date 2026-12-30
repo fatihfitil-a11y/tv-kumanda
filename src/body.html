@@ -5,6 +5,7 @@
   --accent:light-dark(#2A44B8,#93A5FF); --accent-soft:light-dark(#E6EAFA,#232B4D); --on-accent:light-dark(#FFFFFF,#0F1320);
   --ok:light-dark(#1E7A4E,#5CC98E); --ok-soft:light-dark(#E2F3EA,#173326); --warn:light-dark(#8A4F08,#E8B560); --warn-soft:light-dark(#FBEFD9,#3A2E17);
   --bad:light-dark(#B3261E,#FF8A80); --bad-soft:light-dark(#FBE4E2,#47201E);
+  --tv-red:light-dark(#C62828,#FF6B60); --tv-green:light-dark(#1E7A4E,#5CC98E); --tv-yellow:light-dark(#D99A00,#F2C230); --tv-blue:light-dark(#1F6FD6,#5AA2FF);
 }
 /* sayfa */
 body{padding-block:var(--space-12) var(--space-12);padding-inline:max(var(--gutter),env(safe-area-inset-left,0px)) max(var(--gutter),env(safe-area-inset-right,0px))}
@@ -31,7 +32,13 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
 .col{display:flex;flex-direction:column;gap:var(--space-8);text-align:center}
-.col.grow .key{flex:1;flex-direction:column}
+.col.grow .key{flex:1}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-8)}
+.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-8)}
+.four .key{flex-direction:column;padding-block:var(--space-12)}
+.four .key::before{content:"";width:var(--space-24);height:var(--stroke-4);border-radius:var(--radius-full);background:var(--tv)}
+[data-key=Red]{--tv:var(--tv-red)}[data-key=Green]{--tv:var(--tv-green)}[data-key=Yellow]{--tv:var(--tv-yellow)}[data-key=Blue]{--tv:var(--tv-blue)}
+.digits .key{padding-block:var(--space-16)}
 .inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
 .inputs .btn{padding-inline:var(--space-8);overflow-wrap:anywhere}
 .inputs small{display:block;font:400 var(--text-label) var(--font)}
@@ -82,6 +89,7 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
     </div>
     <div class="col grow">
       <button class="key" type="button" data-key="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>Sessiz</button>
+      <button class="key" type="button" data-open="keys"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></svg>Tuşlar</button>
     </div>
     <div class="col">
       <button class="key" type="button" data-key="ChannelUp" data-rep aria-label="Sonraki kanal"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
@@ -90,6 +98,55 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
     </div>
   </section>
   <section class="inputs" id="inputs" aria-label="Girişler"></section>
+</main>
+
+<main class="wrap" id="keys" hidden>
+  <header class="head">
+    <h1>Tuşlar</h1>
+    <button class="btn" type="button" id="key-back">Kumanda</button>
+    <p class="meta state" id="key-state" role="status"></p>
+  </header>
+  <section class="five" aria-label="Oynatma">
+    <button class="key" type="button" data-key="Rewind" aria-label="Geri sar" title="Geri sar"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+    <button class="key" type="button" data-key="Play" aria-label="Oynat" title="Oynat"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+    <button class="key" type="button" data-key="Pause" aria-label="Duraklat" title="Duraklat"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button class="key" type="button" data-key="Stop" aria-label="Durdur" title="Durdur"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+    <button class="key" type="button" data-key="Forward" aria-label="İleri sar" title="İleri sar"><svg viewBox="0 0 24 24"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/></svg></button>
+  </section>
+  <section class="inputs" aria-label="Menüler">
+    <button class="btn" type="button" data-key="EPG" data-menu>Rehber</button>
+    <button class="btn" type="button" data-key="Options" data-menu>Seçenekler</button>
+    <button class="btn" type="button" data-key="Display">Bilgi</button>
+    <button class="btn" type="button" data-key="SubTitle">Altyazı</button>
+    <button class="btn" type="button" data-key="Audio">Ses dili</button>
+    <button class="btn" type="button" data-key="Exit">Çıkış</button>
+    <button class="btn" type="button" data-key="Input" data-menu>Girişler</button>
+    <button class="btn" type="button" data-key="SyncMenu" data-menu>Sync Menu</button>
+    <button class="btn" type="button" data-key="Mode3D" data-menu>3D</button>
+    <button class="btn" type="button" data-key="FootballMode">Futbol</button>
+    <button class="btn" type="button" data-key="iManual" data-menu>i-Manual</button>
+    <button class="btn" type="button" data-key="SEN" data-menu id="apps" hidden>Uygulamalar</button>
+  </section>
+  <section class="four" aria-label="Renkli tuşlar">
+    <button class="key" type="button" data-key="Red">Kırmızı</button>
+    <button class="key" type="button" data-key="Green">Yeşil</button>
+    <button class="key" type="button" data-key="Yellow">Sarı</button>
+    <button class="key" type="button" data-key="Blue">Mavi</button>
+  </section>
+  <section class="three digits" aria-label="Rakamlar">
+    <button class="key" type="button" data-key="Num1">1</button>
+    <button class="key" type="button" data-key="Num2">2</button>
+    <button class="key" type="button" data-key="Num3">3</button>
+    <button class="key" type="button" data-key="Num4">4</button>
+    <button class="key" type="button" data-key="Num5">5</button>
+    <button class="key" type="button" data-key="Num6">6</button>
+    <button class="key" type="button" data-key="Num7">7</button>
+    <button class="key" type="button" data-key="Num8">8</button>
+    <button class="key" type="button" data-key="Num9">9</button>
+    <button class="key" type="button" data-key="Tv_Radio">TV / Radyo</button>
+    <button class="key" type="button" data-key="Num0">0</button>
+    <button class="key" type="button" data-key="Teletext">Teletekst</button>
+  </section>
 </main>
 
 <main class="wrap" id="channels" hidden>
@@ -149,9 +206,9 @@ var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
 window.__put=function(replies){replies.forEach(function(r){pending--;receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
-function state(t,bad){['state','ch-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
+function state(t,bad){['state','ch-state','key-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
 function err(id,t){var e=$(id+'-err');e.textContent=t||'';e.hidden=!t;var f=$(id);if(f&&f.tagName==='INPUT'){if(t)f.setAttribute('aria-invalid','true');else f.removeAttribute('aria-invalid')}}
-function view(id){$('boot').hidden=true;['remote','channels','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
+function view(id){$('boot').hidden=true;['remote','channels','keys','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
 function show(setup){view(setup?'setup':'remote')}
 function inputs(list){
   var box=$('inputs');box.textContent='';
@@ -163,6 +220,8 @@ function inputs(list){
 function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
 function receive(r){
   if(r.config){$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
+  if(r.config)$('apps').hidden=!r.config.apps;
+  if('apps' in r)$('apps').hidden=!r.apps;
   if(r.state)state(r.state,r.bad);
   if(r.t==='channels')channels(r);
   if(r.t==='update'){upBusy=false;$('up-state').textContent=r.msg;$('up-state').className=r.bad?'err':'meta';if(r.backup)$('revert').hidden=false}
@@ -197,7 +256,7 @@ function draw(){
   box.appendChild(f);mark();
 }
 function mark(){document.querySelectorAll('.ch').forEach(function(b){var on=b.dataset.uri===playing;if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');b.lastChild.textContent=on?'Açık':''})}
-$('ch-back').onclick=function(){show(false)};
+$('key-back').onclick=$('ch-back').onclick=function(){show(false)};
 $('ch-load').onclick=function(){loadChannels(true)};
 $('q').oninput=draw;
 $('kinds').onclick=function(e){if(e.target.dataset.kind){kind=e.target.dataset.kind;draw()}};
@@ -216,10 +275,11 @@ document.addEventListener('pointerdown',function(e){
 document.addEventListener('visibilitychange',stop);
 document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))e.preventDefault()});
 document.addEventListener('click',function(e){
-  if(e.target.closest('[data-open]')){view('channels');loadChannels(false);return}
+  var o=e.target.closest('[data-open]');if(o){view(o.dataset.open);if(o.dataset.open==='channels')loadChannels(false);return}
   var b=e.target.closest('[data-key],[data-cmd]');if(!b)return;
   if(b.hasAttribute('data-rep')&&skip){skip=false;return}
   fire(b);
+  if(b.hasAttribute('data-menu'))show(false); /* TV'de menu acildi, yon tuslari gerekiyor */
 });
 
 /* Guncelleme */
@@ -249,6 +309,7 @@ $('form').onsubmit=function(e){
 inputs([1,2,3,4].map(function(n){return{port:n,label:'HDMI '+n}}));
 /*CFG*/
 if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:['Das Erste HD','ZDF HD','rbb Fernsehen Berlin','RTL','SAT.1','ProSieben','3sat','ARTE','KiKA','TRT 1','Bayerisches Fernsehen Süd mit einem sehr langen Namen'].map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
+else if(window.__demo==='tus'){view('keys');state('Bağlı: KDL-50W815B');$('apps').hidden=false}
 else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive({config:window.__cfg});
 })();
 </script>

@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 5;
+const VERSION = 6;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -18,9 +18,17 @@ const CODES = {
   Confirm: "AAAAAQAAAAEAAABlAw==", Return: "AAAAAgAAAJcAAAAjAw==", Home: "AAAAAQAAAAEAAABgAw==",
   VolumeUp: "AAAAAQAAAAEAAAASAw==", VolumeDown: "AAAAAQAAAAEAAAATAw==", Mute: "AAAAAQAAAAEAAAAUAw==",
   Tv: "AAAAAQAAAAEAAAAkAw==",
+  Play: "AAAAAgAAAJcAAAAaAw==", Pause: "AAAAAgAAAJcAAAAZAw==", Stop: "AAAAAgAAAJcAAAAYAw==", Rewind: "AAAAAgAAAJcAAAAbAw==", Forward: "AAAAAgAAAJcAAAAcAw==",
+  EPG: "AAAAAgAAAKQAAABbAw==", Options: "AAAAAgAAAJcAAAA2Aw==", Display: "AAAAAQAAAAEAAAA6Aw==", SubTitle: "AAAAAgAAAJcAAAAoAw==", Audio: "AAAAAQAAAAEAAAAXAw==", Exit: "AAAAAQAAAAEAAABjAw==",
+  SyncMenu: "AAAAAgAAABoAAABYAw==", Input: "AAAAAQAAAAEAAAAlAw==", Mode3D: "AAAAAgAAAHcAAABNAw==", FootballMode: "AAAAAgAAABoAAAB2Aw==", iManual: "AAAAAgAAABoAAAB7Aw==",
+  Tv_Radio: "AAAAAgAAABoAAABXAw==", Teletext: "AAAAAQAAAAEAAAA/Aw==",
+  Red: "AAAAAgAAAJcAAAAlAw==", Green: "AAAAAgAAAJcAAAAmAw==", Yellow: "AAAAAgAAAJcAAAAnAw==", Blue: "AAAAAgAAAJcAAAAkAw==",
+  Num1: "AAAAAQAAAAEAAAAAAw==", Num2: "AAAAAQAAAAEAAAABAw==", Num3: "AAAAAQAAAAEAAAACAw==", Num4: "AAAAAQAAAAEAAAADAw==", Num5: "AAAAAQAAAAEAAAAEAw==",
+  Num6: "AAAAAQAAAAEAAAAFAw==", Num7: "AAAAAQAAAAEAAAAGAw==", Num8: "AAAAAQAAAAEAAAAHAw==", Num9: "AAAAAQAAAAEAAAAIAw==", Num0: "AAAAAQAAAAEAAAAJAw==",
   ChannelUp: "AAAAAQAAAAEAAAAQAw==", ChannelDown: "AAAAAQAAAAEAAAARAw==",
   Hdmi1: "AAAAAgAAABoAAABaAw==", Hdmi2: "AAAAAgAAABoAAABbAw==", Hdmi3: "AAAAAgAAABoAAABcAw==", Hdmi4: "AAAAAgAAABoAAABdAw==",
 };
+const KEYS = 2; // CODES listesine tus eklenince 1 artir, kayitli TV kodlari tazelensin
 const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "HDMI " + n }));
 const NO_ANSWER = "TV cevap vermiyor. TV açık ve aynı Wi-Fi ağında mı?";
 const BAD_KEY = "TV kodu kabul etmedi. Ayarlar'dan Pre-Shared Key'i kontrol et.";
@@ -73,7 +81,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true };
@@ -85,10 +93,20 @@ async function powerState(c) {
   const r = await rest(c, "system", "getPowerStatus");
   return r[0] && r[0].status;
 }
+// TV'nin kendi tus kodlari. SEN (uygulamalar) icin yedek kod yok, TV verirse dugmesi gorunur.
+const hasApps = () => !!(cfg && cfg.codes && cfg.codes.SEN);
+async function readCodes(c) {
+  try {
+    const list = (await rest(c, "system", "getRemoteControllerInfo"))[1] || [], codes = {};
+    for (const k of list) if (CODES[k.name] || k.name === "SEN") codes[k.name] = k.value;
+    if (list.length) { c.codes = codes; c.keys = KEYS; }
+  } catch (e) {}
+}
 async function check() {
   try {
     const p = await powerState(cfg);
-    return { state: p && p !== "active" ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
+    if (cfg.keys !== KEYS) { await readCodes(cfg); store(); }
+    return { apps: hasApps(), state: p && p !== "active" ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
@@ -113,11 +131,7 @@ async function connect(m) {
     return { field: "ip", error: "Bu adreste kumandayı destekleyen bir Sony TV bulunamadı (" + e.message + ")." };
   }
   c.model = info[0] && info[0].model;
-  try {
-    const list = (await rest(c, "system", "getRemoteControllerInfo"))[1] || [];
-    c.codes = {};
-    for (const k of list) if (CODES[k.name]) c.codes[k.name] = k.value;
-  } catch (e) { c.codes = {}; }
+  await readCodes(c);
   try {
     const found = [];
     for (const i of (await rest(c, "avContent", "getCurrentExternalInputsStatus"))[0] || []) {

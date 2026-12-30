@@ -25,9 +25,11 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 
 ## TV
 - Kimlik: `X-Auth-PSK` başlığı. Tuşlar: `POST /sony/IRCC` (bu nesilde büyük harf), SOAP. Diğerleri: `/sony/system` ve `/sony/avContent`, JSON.
+- Tuş kodları: `CODES` yedek listedir, TV `getRemoteControllerInfo` ile kendi listesini verirse o kullanılır. `CODES`e tuş eklenince `KEYS` sayısını 1 artır ki kayıtlı liste tazelensin.
+- Orijinal kumanda RM-ED060. Bilerek eklenmeyenler: DISCOVER, RELATED SEARCH ve SOCIAL VIEW (eski internet servisleri), DIGITAL/ANALOG, REC, TV PAUSE ve TITLE LIST (TV'ye kayıtlı USB disk ister). SEN (uygulamalar) yalnızca TV kodunu verirse görünür.
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
 
 ## Durum
 - Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma.
-- İstenmedi ama konuşuldu: rakam tuşları, oynat ve duraklat, Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Güncelle düğmesinin dosyanın üzerine yazması (sürüm 5), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
+- İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).

@@ -11,6 +11,6 @@ assert app.count("@@HTML@@") == 1
 # Tarayicida bakmak icin onizleme sayfalari
 P = R / "onizleme"
 P.mkdir(exist_ok=True)
-for ad, deger in {"kumanda": "1", "kurulum": "'setup'", "kanallar": "'kanal'"}.items():
+for ad, deger in {"kumanda": "1", "kurulum": "'setup'", "kanallar": "'kanal'", "tuslar": "'tus'"}.items():
     (P / (ad + ".html")).write_text(html.replace("<script>\n(function", "<script>window.__demo=" + deger + ";</script>\n<script>\n(function", 1), encoding="utf-8")
 print("Tamam: TV-Kumanda.js")
