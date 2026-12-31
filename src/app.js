@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 15;
+const VERSION = 16;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -81,7 +81,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: (cfg && cfg.asleep) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: (cfg && cfg.asleep) || "", screen: (cfg && cfg.screen) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
@@ -93,9 +93,12 @@ async function powerState(c, timeout) {
   const r = await rest(c, "system", "getPowerStatus", [], timeout);
   return r[0] && r[0].status;
 }
-// HDMI adlari: once kullanicinin yazdigi (name), yoksa TV'nin verdigi (label). TV adi ya girisin
+// HDMI adlari: once kullanicinin yazdigi (names, silinmis ad bos durur), yoksa TV'nin verdigi (label). Gizli girisin adi yoktur. TV adi ya girisin
 // etiketinde ya da HDMI uzerinden kendini tanitan cihazin (cec) satirinda durur.
-const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "", hidden: !!(cfg && cfg.hidden && cfg.hidden[i.port]) }));
+const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => {
+  const names = (cfg && cfg.names) || {}, hidden = !!(cfg && cfg.hidden && cfg.hidden[i.port]);
+  return { port: i.port, hidden, name: hidden ? "" : i.port in names ? names[i.port] : i.label || "" };
+});
 let inputsRead = false;
 async function readInputs(c) {
   try {
@@ -112,8 +115,9 @@ async function readInputs(c) {
   } catch (e) {}
 }
 function saveNames(m) {
-  const names = {}, hidden = {};
-  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; if ((m.hidden || {})[n]) hidden[n] = true; }
+  const names = {}, hidden = {}, labels = {};
+  for (const i of cfg.inputs || HDMI) labels[i.port] = i.label || "";
+  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if ((m.hidden || {})[n]) { hidden[n] = true; names[n] = ""; } else if (v !== labels[n]) names[n] = v; }
   cfg.names = names;
   cfg.hidden = hidden;
   store();
@@ -158,26 +162,21 @@ async function boxMenu(down) {
     await ircc(cfg, key);
   }
 }
-// Uyuyan kutu ayni girise yeniden basinca uyanmiyor. Once yayina gecip sonra cihazin kendisini secmek
-// TV'ye "bu cihaza gec" komutunu yeniden gonderttirir.
-async function boxOn(port) {
-  if (await source() !== "tv") { await ircc(cfg, "Tv"); await pause(2000); }
-  let uri = "";
-  try {
-    const all = (await rest(cfg, "avContent", "getCurrentExternalInputsStatus"))[0] || [];
-    uri = (all.map(i => i.uri || "").find(u => /^extInput:cec\?/.test(u) && new RegExp("[?&]port=" + port + "(&|$)").test(u))) || "";
-  } catch (e) { if (e.kind !== "api") throw e; }
-  try { if (!uri) throw new TvError("api"); await rest(cfg, "avContent", "setPlayContent", [{ uri }]); }
-  catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "Hdmi" + port); }
+// Uyuyan kutuyu girisi secmek de, yayina gidip cihazi API ile secmek de uyandirmadi (surum 14 ve 15).
+// Simdilik Sync Menu'deki Cihaz Secimi acilir, cihazi kullanici secer.
+async function boxOn() {
+  await ircc(cfg, "SyncMenu");
+  await pause(1500);
+  if (!stop) await ircc(cfg, "Confirm");
 }
 // asleep: kapali bilinen kutunun girisi, "*" hepsi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
 function setAsleep(v) { if ((cfg.asleep || "") !== v) { cfg.asleep = v; store(); } return v; }
 async function box(m) {
   const port = String(m.port);
   if (!/^[1-4]$/.test(port)) return { t: "box" };
-  if (m.do === "on") { await boxOn(port); return { t: "box", now: port, asleep: setAsleep(port), state: "Açma komutu gönderildi, birkaç saniye sürebilir" }; }
+  if (m.do === "on") { await boxOn(); return { t: "box", asleep: setAsleep(port), state: "TV'deki listeden cihazı seç" }; }
   const now = await source();
-  if (now && now !== port) return { t: "box", now, state: connected(cfg) }; // menu baska cihaza giderdi
+  if (now && now !== port) return { t: "box", now, state: "Önce TV'yi bu cihaza geçir" }; // menu baska cihaza giderdi
   await boxMenu(BOX_MENU[m.do === "off" ? "off" : "home"]);
   return m.do === "off" ? { t: "box", asleep: setAsleep(port), state: "Kapatma komutu gönderildi" } : { t: "box", state: connected(cfg) };
 }
@@ -203,7 +202,7 @@ async function connect(m) {
   }
   c.model = info[0] && info[0].model;
   await readCodes(c);
-  for (const k of ["names", "hidden", "asleep"]) if (cfg && cfg[k]) c[k] = cfg[k];
+  for (const k of ["names", "hidden", "asleep", "screen"]) if (cfg && cfg[k]) c[k] = cfg[k];
   await readInputs(c);
   cfg = c;
   store();
@@ -356,6 +355,7 @@ async function handle(m) {
     if (m.t === "save") return { t: "save", ...(await connect(m)) };
     if (m.t === "update") return await update(!!m.revert);
     if (!cfg) return {};
+    if (m.t === "screen") { cfg.screen = /^[1-4]$/.test(m.port) ? m.port : ""; store(); return {}; }
     if (m.t === "names") return saveNames(m);
     if (m.t === "check") return await check(m.auto);
     if (m.t === "box") return await box(m);
