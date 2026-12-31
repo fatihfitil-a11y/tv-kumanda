@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 11;
+const VERSION = 12;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";

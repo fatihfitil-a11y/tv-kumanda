@@ -7,7 +7,7 @@
   --bad:light-dark(#B3261E,#FF8A80); --bad-soft:light-dark(#FBE4E2,#47201E);
   --glow:light-dark(#CFD8FF,#28306A); --key:light-dark(#FFFFFF,#252C45); --key-low:light-dark(#F3F5FC,#1A2034); --edge:light-dark(#FFFFFF,#3A4364); --shade:light-dark(#1B244024,#00000080);
   --accent-hi:light-dark(#4660DC,#B4C0FF); --power:light-dark(#B3261E,#E5574D); --power-hi:light-dark(#D0342B,#FF8A80); --on-power:light-dark(#FFFFFF,#0F1320);
-  --art-dial:220px; --art-ok:84px; --art-tool:52px;
+  --art-dial:220px; --art-ok:84px; --art-tool:52px; --art-dial-big:280px; --art-ok-big:104px;
   --tv-red:light-dark(#C62828,#FF6B60); --tv-green:light-dark(#1E7A4E,#5CC98E); --tv-yellow:light-dark(#D99A00,#F2C230); --tv-blue:light-dark(#1F6FD6,#5AA2FF);
 }
 /* sayfa */
@@ -67,6 +67,10 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
 .src small{font:400 var(--text-label) var(--font);color:var(--muted)}
 .src[aria-pressed=true]{background:linear-gradient(var(--accent-hi),var(--accent));color:var(--on-accent)}
 .src[aria-pressed=true] svg,.src[aria-pressed=true] small{color:inherit}
+/* kutu ekrani */
+#box{--art-dial:var(--art-dial-big);--art-ok:var(--art-ok-big)}
+#box h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center}
 /* Tuslar ekrani */
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-8)}
 .five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-radius:var(--radius-full)}
@@ -136,6 +140,26 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
     </div>
   </section>
   <section class="three" id="inputs" aria-label="Kaynaklar"></section>
+</main>
+
+<!-- Mi Box gibi kutular: tuslar TV uzerinden (HDMI-CEC) kutuya gider. Yon ve oynatma tuslari diger ekranlardan kopyalanir. -->
+<main class="wrap" id="box" hidden>
+  <header class="head">
+    <h1 id="box-name"></h1>
+    <button class="btn" type="button" id="box-back">Kumanda</button>
+    <button class="btn icon power" type="button" data-cmd="power" aria-label="Güç" title="Güç"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.8a8 8 0 1 0 11 0"/></svg></button>
+    <p class="meta state" id="box-state" role="status"></p>
+  </header>
+  <section class="pad" id="box-pad" aria-label="Yön tuşları"></section>
+  <section class="two" aria-label="Geri ve sessiz">
+    <button class="key" type="button" data-key="Return"><svg viewBox="0 0 24 24"><path d="M9 6l-5 5 5 5M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Geri</button>
+    <button class="key" type="button" data-key="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>Sessiz</button>
+  </section>
+  <section class="rock vol" aria-label="Ses">
+    <button class="key" type="button" data-key="VolumeDown" data-rep aria-label="Sesi kıs"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <span class="meta">Ses</span>
+    <button class="key" type="button" data-key="VolumeUp" data-rep aria-label="Sesi aç"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </section>
 </main>
 
 <main class="wrap" id="keys" hidden>
@@ -261,10 +285,17 @@ var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
 window.__put=function(replies){heard=Date.now();replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
-function state(t,bad){['state','ch-state','key-state'].forEach(function(id){if($(id).textContent!==t)$(id).textContent=t;$(id).classList.toggle('bad',!!bad);$(id).classList.toggle('on',!bad&&/^(Bağlı|Açık)/.test(t))})}
+function state(t,bad){['state','ch-state','key-state','box-state'].forEach(function(id){if($(id).textContent!==t)$(id).textContent=t;$(id).classList.toggle('bad',!!bad);$(id).classList.toggle('on',!bad&&/^(Bağlı|Açık)/.test(t))})}
 function err(id,t){var e=$(id+'-err');e.textContent=t||'';e.hidden=!t;var f=$(id);if(f&&f.tagName==='INPUT'){if(t)f.setAttribute('aria-invalid','true');else f.removeAttribute('aria-invalid')}}
-function view(id){$('boot').hidden=true;['remote','channels','keys','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
-function show(setup){view(setup?'setup':'remote')}
+var shown='';
+function view(id){if(id===shown)return;shown=id;$('boot').hidden=true;['remote','box','channels','keys','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
+/* Acik kaynak bir kutuysa ana ekran onun ekranidir. Kullanici Kumanda'ya basarsa kaynak degisene kadar normal kumanda kalir. */
+var sources=[],left=false;
+function boxName(){var i=sources.filter(function(x){return String(x.port)===active})[0],n=i&&(i.name||i.label)||'';return /^(box|cast)$/.test(iconFor(n))?n:''}
+function show(setup){var n=left?'':boxName();if(n)$('box-name').textContent=n;view(setup?'setup':n?'box':'remote')}
+$('box-pad').appendChild(document.querySelector('.dial').cloneNode(true));
+$('box').appendChild(document.querySelector('.five').cloneNode(true));
+$('box-back').onclick=function(){left=true;show(false)};
 /* Kaynak kartlari. Simge cihaz adindan secilir. */
 var ICONS={
   tv:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M8 2l4 4 4-4"/>',
@@ -278,12 +309,12 @@ var ICONS={
   pc:'<rect x="4" y="5" width="16" height="11" rx="1"/><path d="M2 20h20"/>'
 };
 function iconFor(n){n=fold(n);
-  return /cast/.test(n)?'cast':/play ?station|\bps ?\d|xbox|switch|nintendo|wii|konsol/.test(n)?'game':/blu|dvd|disk|disc/.test(n)?'disc':/sound|bar\b|audio|ses|hoparlor/.test(n)?'sound':/mac|pc\b|laptop|notebook|bilgisayar/.test(n)?'pc':/box|apple|fire|stick|receiver|kutu|roku|shield/.test(n)?'box':'hdmi';
+  return /cast/.test(n)?'cast':/play ?station|\bps ?\d|xbox|switch|nintendo|wii|konsol/.test(n)?'game':/blu|dvd|disk|disc/.test(n)?'disc':/sound|bar\b|audio|ses|hoparlor/.test(n)?'sound':/mac|pc\b|laptop|notebook|bilgisayar/.test(n)?'pc':/box|android|mi ?tv|google tv|apple|fire|stick|receiver|kutu|roku|shield/.test(n)?'box':'hdmi';
 }
 var active='';
-function setActive(v){if(v!==undefined)active=String(v||'');document.querySelectorAll('.src[data-src]').forEach(function(b){var on=b.dataset.src===active;b.setAttribute('aria-pressed',String(on));b.lastChild.textContent=b.dataset.sub+(on?', açık':'')})}
+function setActive(v){if(v!==undefined){v=String(v||'');if(v!==active)left=false;active=v;if(shown==='remote'||shown==='box')show(false)}document.querySelectorAll('.src[data-src]').forEach(function(b){var on=b.dataset.src===active;b.setAttribute('aria-pressed',String(on));b.lastChild.textContent=b.dataset.sub+(on?', açık':'')})}
 function inputs(list){
-  var box=$('inputs');box.textContent='';
+  var box=$('inputs');box.textContent='';sources=list;
   function add(icon,name,sub,data){var b=document.createElement('button');b.type='button';b.className='src';b.innerHTML='<svg viewBox="0 0 24 24">'+ICONS[icon]+'</svg>';[['b',name],['small',sub]].forEach(function(x){var e=document.createElement(x[0]);e.textContent=x[1];b.appendChild(e)});b.dataset.sub=sub;for(var k in data)b.dataset[k]=data[k];box.appendChild(b)}
   add('tv','TV','Yayın',{cmd:'tv',src:'tv'});
   list.forEach(function(i){var h='HDMI '+i.port,n=i.name||i.label||'';add(iconFor(n),n||h,n?h:'Giriş',{key:'Hdmi'+i.port,src:i.port})});
@@ -363,6 +394,7 @@ document.addEventListener('contextmenu',function(e){if(e.target.closest('.key'))
 document.addEventListener('click',function(e){
   var o=e.target.closest('[data-open]');if(o){view(o.dataset.open);if(o.dataset.open==='channels')loadChannels(false);return}
   var b=e.target.closest('[data-key],[data-cmd]');if(!b)return;
+  if(b.dataset.src)left=false;
   if(b.hasAttribute('data-rep')&&skip){skip=false;return}
   fire(b);
   if(b.hasAttribute('data-menu'))show(false); /* TV'de menu acildi, yon tuslari gerekiyor */
@@ -398,7 +430,7 @@ inputs([1,2,3,4].map(function(n){return{port:n}}));
 /*CFG*/
 if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:['Das Erste HD','ZDF HD','rbb Fernsehen Berlin','RTL','SAT.1','ProSieben','3sat','ARTE','KiKA','TRT 1','Bayerisches Fernsehen Süd mit einem sehr langen Namen'].map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
 else if(window.__demo==='tus'){view('keys');state('Bağlı: KDL-50W815B');$('apps').hidden=false}
-else if(window.__demo){var ornek=[{port:1,label:'Mi Box'},{port:2,label:'Chromecast'},{port:3},{port:4}];inputs(ornek);nameFields(ornek);$('names').hidden=false;setActive('1');state('Bağlı: KDL-50W815B');show(window.__demo==='setup')}else if(window.__cfg)receive({config:window.__cfg});
+else if(window.__demo){var ornek=[{port:1,label:'Mi Box'},{port:2,label:'Chromecast'},{port:3},{port:4}];inputs(ornek);nameFields(ornek);$('names').hidden=false;setActive('1');left=window.__demo!=='kutu';state('Bağlı: KDL-50W815B');show(window.__demo==='setup')}else if(window.__cfg)receive({config:window.__cfg});
 })();
 </script>
 </body>
