@@ -29,7 +29,7 @@ const srv=http.createServer((q,s)=>{let b='';q.on('data',d=>b+=d).on('end',async
   if(m.method==='getPowerStatus'&&++tv.sorgu)return ok([{status:tv.on?'active':'standby'}]);
   if(m.method==='setPowerStatus'){tv.on=true;return ok([])}
   if(m.method==='getRemoteControllerInfo'&&++tv.infos)return ok([{bundled:true},[{name:'PowerOff',value:'POWEROFF'},{name:'VolumeUp',value:'VOLUP'},{name:'Return',value:'RET'},{name:'Pause',value:'PAUSETV'},...(tv.sen?[{name:'SEN',value:'SENTV'}]:[])]]);
-  if(m.method==='getCurrentExternalInputsStatus')return ok([[1,2,3,4].map(n=>({uri:'extInput:hdmi?port='+n,label:n===1?'Mi Box S':''}))]);
+  if(m.method==='getCurrentExternalInputsStatus')return ok([[...[1,2,3,4].map(n=>({uri:'extInput:hdmi?port='+n,title:'HDMI '+n,label:n===1?'Mi Box S':''})),{uri:'extInput:cec?type=player&port=2&logicalAddr=4',title:'Chromecast',label:''}]]);
   s.end('{"error":[12,"No Such Method"]}')})}).listen(0,'127.0.0.1');
 await new Promise(r=>srv.on('listening',r));const port=srv.address().port,TVIP='192.168.2.40';
 const br=await pw.chromium.launch();
@@ -57,16 +57,20 @@ await page.fill('#ip','8.8.8.8');await page.click('#save');ok('ev agi disi adres
 await page.fill('#ip','');await page.click('#find');await page.waitForFunction(()=>document.getElementById('ip').value);ok('TV aranip bulunur',await page.inputValue('#ip')===TVIP);
 await page.fill('#psk','0000');await page.click('#save');await wait(400);ok('yanlis kod anlasilir',/kabul etmedi/.test(await page.textContent('#psk-err'))&&!kc.has('tv-kumanda'),await page.textContent('#psk-err'));
 await page.fill('#psk',PSK);await page.click('#save');await wait(700);ok('dogru kodla kumanda acilir',await page.isVisible('#remote')&&await st()==='Bağlı: KDL-50W815B',await st());
-ok('giris adi TV den gelir',/Mi Box S/.test(await page.textContent('#inputs')));
-const C=Object.entries({Up:'AAAAAQAAAAEAAAB0Aw==',Down:'AAAAAQAAAAEAAAB1Aw==',Left:'AAAAAQAAAAEAAAA0Aw==',Right:'AAAAAQAAAAEAAAAzAw==',Confirm:'AAAAAQAAAAEAAABlAw==',Return:'RET',Home:'AAAAAQAAAAEAAABgAw==',VolumeUp:'VOLUP',VolumeDown:'AAAAAQAAAAEAAAATAw==',Mute:'AAAAAQAAAAEAAAAUAw==',ChannelUp:'AAAAAQAAAAEAAAAQAw==',ChannelDown:'AAAAAQAAAAEAAAARAw==',Hdmi1:'AAAAAgAAABoAAABaAw==',Hdmi2:'AAAAAgAAABoAAABbAw==',Hdmi3:'AAAAAgAAABoAAABcAw==',Hdmi4:'AAAAAgAAABoAAABdAw=='});
+const kart=async n=>(await page.textContent(`[data-src="${n}"]`)).replace(/, açık$/,"");ok('giris adi TV den gelir',await kart(1)==='Mi Box SHDMI 1',await kart(1));ok('HDMI cihazi kendini tanitirsa adi gelir',await kart(2)==='ChromecastHDMI 2',await kart(2));ok('adsiz giris',await kart(3)==='HDMI 3Giriş',await kart(3));
+await page.tap('#open');await page.fill('#name3','PS <b>5');await page.fill('#name1','Salon');await page.tap('#names [type=submit]');await wait(300);ok('cihaz adi kaydedilir',await page.textContent('#name-state')==='Kaydedildi'&&await kart(3)==='PS <b>5HDMI 3'&&await kart(1)==='SalonHDMI 1');
+await page.tap('#save');await wait(700);ok('yeniden baglaninca adlar kalir',await page.isVisible('#remote')&&await kart(3)==='PS <b>5HDMI 3'&&JSON.parse(kc.get('tv-kumanda')).psk===PSK);
+await page.tap('#open');await page.fill('#name1','');await page.tap('#names [type=submit]');await wait(300);ok('bos ad TV adina doner',await kart(1)==='Mi Box SHDMI 1');await page.tap('#cancel');
+const C=Object.entries({Up:'AAAAAQAAAAEAAAB0Aw==',Down:'AAAAAQAAAAEAAAB1Aw==',Left:'AAAAAQAAAAEAAAA0Aw==',Right:'AAAAAQAAAAEAAAAzAw==',Confirm:'AAAAAQAAAAEAAABlAw==',Return:'RET',EPG:'AAAAAgAAAKQAAABbAw==',Options:'AAAAAgAAAJcAAAA2Aw==',Home:'AAAAAQAAAAEAAABgAw==',VolumeUp:'VOLUP',VolumeDown:'AAAAAQAAAAEAAAATAw==',Mute:'AAAAAQAAAAEAAAAUAw==',ChannelUp:'AAAAAQAAAAEAAAAQAw==',ChannelDown:'AAAAAQAAAAEAAAARAw==',Hdmi1:'AAAAAgAAABoAAABaAw==',Hdmi2:'AAAAAgAAABoAAABbAw==',Hdmi3:'AAAAAgAAABoAAABcAw==',Hdmi4:'AAAAAgAAABoAAABdAw=='});
 for(const [k,c] of C)await press(`[data-key=${k}]`,c);
+{const on=()=>page.evaluate(()=>[...document.querySelectorAll('.src[aria-pressed=true]')].map(b=>b.dataset.src).join());ok('acik giris isaretli',await on()==='4'&&/, açık$/.test(await page.textContent("[data-src=\"4\"]")),await on());await page.tap('[data-key=Hdmi1]');await wait(300);ok('isaret tasinir',await on()==='1',await on())}
 await page.tap('[data-open=keys]');ok('Tuslar ekrani acilir',await page.isVisible('#keys')&&!await page.isVisible('#remote')&&await page.textContent('#key-state')==='Bağlı: KDL-50W815B');
 const K=Object.entries({Rewind:'AAAAAgAAAJcAAAAbAw==',Play:'AAAAAgAAAJcAAAAaAw==',Pause:'PAUSETV',Stop:'AAAAAgAAAJcAAAAYAw==',Forward:'AAAAAgAAAJcAAAAcAw==',Display:'AAAAAQAAAAEAAAA6Aw==',SubTitle:'AAAAAgAAAJcAAAAoAw==',Audio:'AAAAAQAAAAEAAAAXAw==',Exit:'AAAAAQAAAAEAAABjAw==',FootballMode:'AAAAAgAAABoAAAB2Aw==',Red:'AAAAAgAAAJcAAAAlAw==',Green:'AAAAAgAAAJcAAAAmAw==',Yellow:'AAAAAgAAAJcAAAAnAw==',Blue:'AAAAAgAAAJcAAAAkAw==',Num1:'AAAAAQAAAAEAAAAAAw==',Num2:'AAAAAQAAAAEAAAABAw==',Num3:'AAAAAQAAAAEAAAACAw==',Num4:'AAAAAQAAAAEAAAADAw==',Num5:'AAAAAQAAAAEAAAAEAw==',Num6:'AAAAAQAAAAEAAAAFAw==',Num7:'AAAAAQAAAAEAAAAGAw==',Num8:'AAAAAQAAAAEAAAAHAw==',Num9:'AAAAAQAAAAEAAAAIAw==',Num0:'AAAAAQAAAAEAAAAJAw==',Tv_Radio:'AAAAAgAAABoAAABXAw==',Teletext:'AAAAAQAAAAEAAAA/Aw=='});
 for(const [k,c] of K)await press(`#keys [data-key=${k}]`,c);
 ok('bu tuslar ekranda kalir',await page.isVisible('#keys'));
 tv.log=[];tv.delay=60;for(const k of ['Num1','Num1','Num0'])await page.tap(`[data-key=${k}]`);await wait(500);tv.delay=0;ok('rakamlar sirayla gider (110)',tv.log.join()===['Num1','Num1','Num0'].map(k=>Object.fromEntries(K)[k]).join(),tv.log.join());
 await page.tap('#key-back');ok('Kumanda dugmesi geri doner',await page.isVisible('#remote'));
-const M=Object.entries({EPG:'AAAAAgAAAKQAAABbAw==',Options:'AAAAAgAAAJcAAAA2Aw==',SyncMenu:'AAAAAgAAABoAAABYAw==',Input:'AAAAAQAAAAEAAAAlAw==',Mode3D:'AAAAAgAAAHcAAABNAw==',iManual:'AAAAAgAAABoAAAB7Aw==',SEN:'SENTV'});
+const M=Object.entries({SyncMenu:'AAAAAgAAABoAAABYAw==',Input:'AAAAAQAAAAEAAAAlAw==',Mode3D:'AAAAAgAAAHcAAABNAw==',iManual:'AAAAAgAAABoAAAB7Aw==',SEN:'SENTV'});
 for(const [k,c] of M){await page.tap('[data-open=keys]');await press(`#keys [data-key=${k}]`,c);ok('  '+k+' sonrasi yon tuslari',await page.isVisible('#remote')&&!await page.isVisible('#keys'))}
 ok('ekrandaki her tus denendi',await page.evaluate(n=>document.querySelectorAll('#keys [data-key]').length===n,K.length+M.length));
 await page.tap('[data-cmd=tv]');await wait(1700);ok('TV dugmesi yayina gecer',tv.uri===CH[0].uri&&await st()==='TV yayını açık',await st());

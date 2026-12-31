@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 10;
+const VERSION = 11;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -29,7 +29,7 @@ const CODES = {
   Hdmi1: "AAAAAgAAABoAAABaAw==", Hdmi2: "AAAAAgAAABoAAABbAw==", Hdmi3: "AAAAAgAAABoAAABcAw==", Hdmi4: "AAAAAgAAABoAAABdAw==",
 };
 const KEYS = 2; // CODES listesine tus eklenince 1 artir, kayitli TV kodlari tazelensin
-const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "HDMI " + n }));
+const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "" }));
 const NO_ANSWER = "TV uykuda olabilir. Orijinal kumandayla aç. Açıksa telefonun Wi-Fi bağlantısına bak.";
 const BAD_KEY = "TV kodu kabul etmedi. Ayarlar'dan Pre-Shared Key'i kontrol et.";
 
@@ -81,7 +81,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup(), apps: hasApps() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
@@ -93,6 +93,37 @@ async function powerState(c, timeout) {
   const r = await rest(c, "system", "getPowerStatus", [], timeout);
   return r[0] && r[0].status;
 }
+// HDMI adlari: once kullanicinin yazdigi (name), yoksa TV'nin verdigi (label). TV adi ya girisin
+// etiketinde ya da HDMI uzerinden kendini tanitan cihazin (cec) satirinda durur.
+const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "" }));
+let inputsRead = false;
+async function readInputs(c) {
+  try {
+    const ports = {}, devices = {};
+    for (const i of (await rest(c, "avContent", "getCurrentExternalInputsStatus"))[0] || []) {
+      const p = /^extInput:(hdmi|cec)\?(?:.*&)?port=([1-4])(?:&|$)/.exec(i.uri || "");
+      if (!p) continue;
+      const name = [i.label, i.title].map(x => String(x || "").replace(/\s*\(?HDMI\s*\d.*$/i, "").trim()).find(Boolean) || "";
+      if (p[1] === "hdmi") ports[p[2]] = name; else if (name) devices[p[2]] = name;
+    }
+    const found = Object.keys(ports).map(n => ({ port: +n, label: ports[n] || devices[n] || "" }));
+    if (found.length) c.inputs = found;
+    inputsRead = true;
+  } catch (e) {}
+}
+function saveNames(m) {
+  const names = {};
+  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; }
+  cfg.names = names;
+  store();
+  return { t: "names", inputs: inputList() };
+}
+// Ekranda isaretlenecek kaynak: "tv", HDMI numarasi ya da bos.
+async function source() {
+  try { const u = await playingUri(); return /^tv:/.test(u) ? "tv" : (/^extInput:(?:hdmi|cec)\?(?:.*&)?port=(\d)/.exec(u) || [])[1] || ""; }
+  catch (e) { return ""; }
+}
+
 // TV'nin kendi tus kodlari. SEN (uygulamalar) icin yedek kod yok, TV verirse dugmesi gorunur.
 const hasApps = () => !!(cfg && cfg.codes && cfg.codes.SEN);
 async function readCodes(c) {
@@ -108,7 +139,8 @@ async function check(auto) {
     const p = await powerState(cfg, auto ? 2 : 4);
     if (cfg.keys !== KEYS) { await readCodes(cfg); store(); }
     const off = !!p && p !== "active";
-    return { apps: hasApps(), off, state: off ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
+    if (!off && !inputsRead) { await readInputs(cfg); store(); }
+    return { apps: hasApps(), off, inputs: inputList(), now: off ? "" : await source(), state: off ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
@@ -134,14 +166,8 @@ async function connect(m) {
   }
   c.model = info[0] && info[0].model;
   await readCodes(c);
-  try {
-    const found = [];
-    for (const i of (await rest(c, "avContent", "getCurrentExternalInputsStatus"))[0] || []) {
-      const p = /^extInput:hdmi\?port=([1-4])$/.exec(i.uri || "");
-      if (p) found.push({ port: +p[1], label: i.label || "" });
-    }
-    if (found.length) c.inputs = found;
-  } catch (e) {}
+  if (cfg && cfg.names) c.names = cfg.names;
+  await readInputs(c);
   cfg = c;
   store();
   return { config: pageConfig() };
@@ -173,11 +199,11 @@ async function find(hint) {
 async function toTv() {
   try { await ircc(cfg, "Tv"); } catch (e) { if (e.kind !== "api") throw e; }
   await pause(1200);
-  if (/^tv:/.test(await playingUri())) return { state: "TV yayını açık" };
-  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: "tv:" }]); return { state: "TV yayını açılıyor" }; }
+  if (/^tv:/.test(await playingUri())) return { now: "tv", state: "TV yayını açık" };
+  try { await rest(cfg, "avContent", "setPlayContent", [{ uri: "tv:" }]); return { now: "tv", state: "TV yayını açılıyor" }; }
   catch (e) { if (e.kind !== "api") throw e; }
   const saved = readChannels();
-  if (saved && saved.length) { await rest(cfg, "avContent", "setPlayContent", [{ uri: saved[0].uri }]); return { state: "Açılıyor: " + saved[0].name }; }
+  if (saved && saved.length) { await rest(cfg, "avContent", "setPlayContent", [{ uri: saved[0].uri }]); return { now: "tv", state: "Açılıyor: " + saved[0].name }; }
   return { state: "TV yayınına geçilemedi. Kanallar menüsünden bir kanal seç.", bad: true };
 }
 
@@ -232,7 +258,7 @@ async function play(m) {
   if (!/^tv:/.test(m.uri || "")) return {};
   try { await rest(cfg, "avContent", "setPlayContent", [{ uri: m.uri }]); }
   catch (e) { if (e.kind !== "api") throw e; return { state: "Açılamadı: " + m.name + ". Liste eskiyse yenile.", bad: true }; }
-  return { t: "play", uri: m.uri, state: "Açık: " + m.name };
+  return { t: "play", now: "tv", uri: m.uri, state: "Açık: " + m.name };
 }
 
 // Guncelleme: yalnizca dugmeye basilinca calisir. Yeni kod denetlenmeden dosyaya yazilmaz.
@@ -293,12 +319,13 @@ async function handle(m) {
     if (m.t === "save") return { t: "save", ...(await connect(m)) };
     if (m.t === "update") return await update(!!m.revert);
     if (!cfg) return {};
+    if (m.t === "names") return saveNames(m);
     if (m.t === "check") return await check(m.auto);
     if (m.t === "power") return await power();
     if (m.t === "tv") return await toTv();
     if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
     if (m.t === "play") return await play(m);
-    if (m.t === "key") { await ircc(cfg, m.key); return { state: connected(cfg) }; }
+    if (m.t === "key") { await ircc(cfg, m.key); const h = /^Hdmi(\d)$/.exec(m.key); return { state: connected(cfg), ...(h ? { now: h[1] } : {}) }; }
     return {};
   } catch (e) { return { t: m.t, ...explain(e), ...(m.t === "save" ? { error: "Bağlanılamadı: " + e.message } : {}) }; }
 }
