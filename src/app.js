@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 13;
+const VERSION = 14;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -144,6 +144,11 @@ async function check(auto) {
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
+// Kutuyu TV acik kalarak kapatmanin tek tusla kodu yok. TV'nin Sync Menu'su (Cihaz Kontrolu) kapatabiliyor.
+async function boxPower() {
+  await ircc(cfg, "SyncMenu");
+  return { hold: true, state: "TV'de açılan menüden Cihaz Kontrolü'nü, sonra Kapat'ı seç." };
+}
 async function power() {
   let p = null;
   try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
@@ -321,6 +326,7 @@ async function handle(m) {
     if (!cfg) return {};
     if (m.t === "names") return saveNames(m);
     if (m.t === "check") return await check(m.auto);
+    if (m.t === "boxpower") return await boxPower();
     if (m.t === "power") return await power();
     if (m.t === "tv") return await toTv();
     if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
