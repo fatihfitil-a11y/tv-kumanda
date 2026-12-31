@@ -32,7 +32,7 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Orijinal kumanda RM-ED060. Bilerek eklenmeyenler: DISCOVER, RELATED SEARCH ve SOCIAL VIEW (eski internet servisleri), DIGITAL/ANALOG, REC, TV PAUSE ve TITLE LIST (TV'ye kayıtlı USB disk ister). SEN (uygulamalar) yalnızca TV kodunu verirse görünür.
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
 - Bekleme: kapandıktan kısa süre sonra ağdan açılıyor. Bir gece sonra TV hiç cevap vermedi, oysa Uzaktan Başlatma açıktı ve adres değişmemişti (TV kabloyla bağlı). Yakın modellerde (KDL-42W805A, 42W800B) uzun beklemeden yalnızca Wake on LAN uyandırıyor. Scriptable bildiğimiz kadarıyla UDP gönderemiyor, bu yüzden ayrı bir uygulama gerekir. Kullanıcı ek uygulama istemedi, TV'ye bağlı kutuyla (CEC) açmayı da istemedi, modem de FRITZ!Box değil. Yeniden önerme, uzun beklemeden sonra TV orijinal kumandayla açılıyor. Sürüm 10'dan beri TV kapalıyken ekran açık kaldıkça birkaç saniyede bir sorulur (`off`, `watchTv`), TV açılınca yazı kendiliğinden düzelir.
-- HDMI adları: `getCurrentExternalInputsStatus` içindeki girişin etiketi, yoksa aynı porttaki `extInput:cec` cihazının adı. Kullanıcının Ayarlar'da yazdığı ad (`cfg.names`) hepsinin önünde. Bu TV'nin cihaz adı verip vermediği bilinmiyor.
+- HDMI adları: `getCurrentExternalInputsStatus` içindeki girişin etiketi, yoksa aynı porttaki `extInput:cec` cihazının adı. Kullanıcının Ayarlar'da yazdığı ad (`cfg.names`) hepsinin önünde. Sürüm 11'de kullanıcının TV'sinden ad gelmedi, nedeni bilinmiyor (TV'nin ham cevabı görülmedi, HDMI-CEC kapalı olabilir). Adlar elle yazılıyor.
 - Açık kaynak `source()` ile okunur, kartta işaretlenir.
 
 ## Durum
