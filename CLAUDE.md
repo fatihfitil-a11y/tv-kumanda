@@ -31,9 +31,9 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Tuş kodları: `CODES` yedek listedir, TV `getRemoteControllerInfo` ile kendi listesini verirse o kullanılır. `CODES`e tuş eklenince `KEYS` sayısını 1 artır ki kayıtlı liste tazelensin.
 - Orijinal kumanda RM-ED060. Bilerek eklenmeyenler: DISCOVER, RELATED SEARCH ve SOCIAL VIEW (eski internet servisleri), DIGITAL/ANALOG, REC, TV PAUSE ve TITLE LIST (TV'ye kayıtlı USB disk ister). SEN (uygulamalar) yalnızca TV kodunu verirse görünür.
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
-- Bekleme: kapandıktan kısa süre sonra ağdan açılıyor. Bir gece sonra TV hiç cevap vermedi, oysa Uzaktan Başlatma açıktı ve adres değişmemişti (TV kabloyla bağlı). Yakın modellerde (KDL-42W805A, 42W800B) uzun beklemeden yalnızca Wake on LAN uyandırıyor. Scriptable bildiğimiz kadarıyla UDP gönderemiyor, bu yüzden ayrı bir uygulama ve Kısayollar adımı denenecek.
+- Bekleme: kapandıktan kısa süre sonra ağdan açılıyor. Bir gece sonra TV hiç cevap vermedi, oysa Uzaktan Başlatma açıktı ve adres değişmemişti (TV kabloyla bağlı). Yakın modellerde (KDL-42W805A, 42W800B) uzun beklemeden yalnızca Wake on LAN uyandırıyor. Scriptable bildiğimiz kadarıyla UDP gönderemiyor, bu yüzden ayrı bir uygulama gerekir. Kullanıcı ek uygulama istemedi, TV'ye bağlı kutuyla (CEC) açmayı da istemedi, modem de FRITZ!Box değil. Yeniden önerme, uzun beklemeden sonra TV orijinal kumandayla açılıyor.
 
 ## Durum
 - Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi). Sürüm 9: kısayoldan açınca "cancelled" uyarısı artık gelmiyor.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), uzun beklemeden sonra TV'yi açma (Wake on LAN denemesi bekleniyor), Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).
