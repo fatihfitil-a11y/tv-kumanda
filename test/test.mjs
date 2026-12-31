@@ -3,10 +3,12 @@ import http from 'http'; import fs from 'fs'; import {createRequire} from 'modul
 const require=createRequire(import.meta.url);
 const pw=require('playwright');
 const FS={};const FileManager={local:()=>({joinPath:(a,b)=>a+'/'+b,libraryDirectory:()=>'/lib',isFileStoredIniCloud:()=>false,fileExists:p=>p in FS,readString:p=>FS[p],writeString:(p,v)=>{FS[p]=v}})};
-const CH=Array.from({length:123},(_,i)=>({uri:'tv:dvbc?trip=1.'+i,title:i===0?'Das Erste HD':i===1?'ZDF HD':i===2?'İstanbul Işık':i===50?'':'Kanal <b>'+(i+1),index:i,dispNum:String(i+1).padStart(3,'0'),programMediaType:i>=120?'radio':'tv'}));
-// Iki parca ayni anda calisir: 1 tuslar ve ekranlar, 2 acilma, uyku ve kapanma
+let CH=Array.from({length:123},(_,i)=>({uri:'tv:dvbc?trip=1.'+i,title:i===0?'Das Erste HD':i===1?'ZDF HD':i===2?'İstanbul Işık':i===50?'':'Kanal <b>'+(i+1),index:i,dispNum:String(i+1).padStart(3,'0'),programMediaType:i>=120?'radio':'tv'}));
+// Uc parca ayni anda calisir: 1 tuslar ve ekranlar, 2 acilma, uyku ve kapanma, 3 kablo kanal sirasi
 const PART=process.argv[2];
-if(!PART){const {spawn}=await import('child_process');const r=await Promise.all(['1','2'].map(n=>new Promise(d=>{let o='';const c=spawn(process.execPath,['test/test.mjs',n]);c.stdout.on('data',x=>o+=x);c.stderr.on('data',x=>o+=x);c.on('close',k=>{console.log(o);d(k)})})));process.exit(r.some(k=>k!==0)?1:0)}
+const KARISIK=['RTL','Sky One','ZDF HD','RTL HD','arte HD','VOX','Das Erste HD','SAT.1','HOME & GARDEN TV','WDR HD Köln','kabel eins','Yeni <b>Kanal','MDR Sachsen HD','3sat HD','ProSieben','QVC HD','ntv','INFO HD','KiKA HD','DMAX','phoenix HD','TELE 5','ANIXE+','euronews','DF1 HD','SPORT1','WELT','TLC','sixx'];
+if(PART==='3')CH=[...KARISIK.map(t=>[t,'tv']),['Das Erste HD Radyo','radio']].map(([title,programMediaType],i)=>({uri:'tv:dvbc?trip=9.'+i,title,index:i,dispNum:String(i+1).padStart(3,'0'),programMediaType}));
+if(!PART){const {spawn}=await import('child_process');const r=await Promise.all(['1','2','3'].map(n=>new Promise(d=>{let o='';const c=spawn(process.execPath,['test/test.mjs',n]);c.stdout.on('data',x=>o+=x);c.stderr.on('data',x=>o+=x);c.on('close',k=>{console.log(o);d(k)})})));process.exit(r.some(k=>k!==0)?1:0)}
 const PSK='4711',tv={uri:'extInput:hdmi?port=1',tvKey:true,lists:0,sorgu:0,infos:0,sen:true,empty:false,on:true,log:[],mode:'ok',authFail:0,delay:0};
 const srv=http.createServer((q,s)=>{let b='';q.on('data',d=>b+=d).on('end',async()=>{
   if(tv.mode==='dead'){return}
@@ -113,6 +115,20 @@ p=run();await wait(1300);await page.tap('[data-open=channels]');await page.tap('
 p=run();await wait(700);ok('ikinci acilis dogrudan kumanda',await page.isVisible('#remote')&&await st()==='Bağlı: KDL-50W815B');
 await page.screenshot({path:'onizleme/calisan.png'});const o=await page.evaluate(()=>document.documentElement.scrollHeight);ok('760 px ekrana sigar ('+o+')',o<=760);
 await wait(600);closeView();await p;
+}else if(PART==='3'){
+kc.set('tv-kumanda',JSON.stringify({ip:TVIP,psk:PSK,model:'KDL-50W815B'}));p=run();await wait(1300);await page.tap('[data-open=channels]');await wait(500);
+const gor=()=>page.evaluate(()=>[...document.querySelectorAll('#list > *')].map(e=>e.matches('.ch')?e.children[1].textContent:'#'+(e.matches('.more')?e.children[1].textContent:e.textContent)));
+const HD=['Das Erste HD','ZDF HD','INFO HD','MDR Sachsen HD','WDR HD Köln','arte HD','phoenix HD','3sat HD','KiKA HD','DF1 HD','QVC HD'],SD=['RTL','ProSieben','VOX','SAT.1','kabel eins','ntv','DMAX','TLC','WELT','sixx','TELE 5','SPORT1','HOME & GARDEN TV','ANIXE+','euronews'],DIGER=['Sky One','RTL HD','Yeni <b>Kanal'],B='#Açılmayanlar ve diğerleri';
+const esit=(a,b)=>JSON.stringify(a)===JSON.stringify(b);let g=await gor();
+ok('once HD, sonra SD, digerleri kapali',esit(g,['#HD',...HD,'#SD',...SD,B]),g.join('|'));
+ok('hicbir kanal kaybolmaz',HD.length+SD.length+DIGER.length===KARISIK.length&&await page.textContent('.more .tag')==='3',await page.textContent('.more .tag'));
+ok('TV numarasi degismeden yazar',await page.textContent('.ch .meta')==='7',await page.textContent('.ch .meta'));
+await page.tap('.more');g=await gor();ok('dokununca digerleri acilir',esit(g,['#HD',...HD,'#SD',...SD,B,...DIGER])&&await page.getAttribute('.more','aria-expanded')==='true',g.join('|'));
+await page.tap('.more');ok('yine dokununca kapanir',esit(await gor(),['#HD',...HD,'#SD',...SD,B])&&await page.getAttribute('.more','aria-expanded')==='false'&&await page.evaluate(()=>document.activeElement.className==='more'));
+await page.fill('#q','rtl');g=await gor();ok('arama kapali olanlari da bulur',esit(g,['#SD','RTL',B,'RTL HD']),g.join('|'));
+await page.fill('#q','sky');await page.tap('.ch');await wait(300);ok('digerlerinden kanal acilir',tv.uri===CH[1].uri&&await page.textContent('#ch-state')==='Açık: Sky One');await page.fill('#q','');
+await page.tap('.ch');await wait(300);ok('siralı listeden dogru kanal acilir',tv.uri===CH[6].uri&&/Das Erste HD/.test(await page.textContent('[aria-current=true]')),tv.uri);
+await page.tap('[data-kind=radio]');ok('radyo kendi sirasinda',esit(await gor(),['Das Erste HD Radyo']));closeView();await p;
 }else{
 kc.set('tv-kumanda',JSON.stringify({ip:TVIP,psk:PSK,model:'KDL-50W815B'}));
 {const A='tv-kumanda-acilis',end=x=>Promise.race([x.then(()=>1),wait(400)]);const normal=async t=>{page=null;const x=run(0,{});await wait(1300);ok(t,!!page&&await page.isVisible('#remote')&&!opened.length);closeView();await x};

@@ -81,10 +81,15 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
 /* kanallar */
 .bar{position:sticky;top:0;z-index:1;-webkit-backdrop-filter:blur(var(--glass));backdrop-filter:blur(var(--glass));padding-block:var(--space-8);margin-block:calc(-1*var(--space-8));display:flex;flex-direction:column;gap:var(--space-8)}
 .list{padding:0;overflow:hidden}
-.ch{width:100%;min-height:var(--size-control);padding:var(--space-8) var(--space-16);border:0;border-radius:0;background:none;text-align:start;display:grid;grid-template-columns:var(--space-48) minmax(0,1fr) auto;align-items:center;gap:var(--space-8)}
-.ch+.ch{border-top:var(--stroke-1) solid var(--line)}
+.ch,.more{width:100%;min-height:var(--size-control);padding:var(--space-8) var(--space-16);border:0;border-radius:0;background:none;text-align:start;display:grid;grid-template-columns:var(--space-48) minmax(0,1fr) auto;align-items:center;gap:var(--space-8)}
+.ch+.ch,*+.more,.more+.ch,*+.sec{border-top:var(--stroke-1) solid var(--line)}
 .ch .meta{font-variant-numeric:tabular-nums}
 .ch[aria-current=true]{background:var(--accent-soft);font-weight:600}
+.more{font-weight:600}
+.more svg{color:var(--muted)}
+.more[aria-expanded=true] svg{transform:rotate(90deg)}
+.sec{padding:var(--space-12) var(--space-16) var(--space-8);font:600 var(--text-secondary) var(--font);color:var(--muted)}
+.sec+.ch{border-top:0}
 .tag{font:600 var(--text-label) var(--font);color:var(--accent)}
 .empty{padding:var(--space-16);color:var(--muted)}
 .btn[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
@@ -319,6 +324,18 @@ function receive(r){
 /* Kanallar */
 var all=null,playing='',kind='tv',loading=false,failed='';
 function fold(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0131/g,'i')}
+/* Kablo temel paketinin sirasi: once acik HD, sonra SD. Listede olmayan ad en alttaki kapali bolume duser. */
+var HD='Das Erste HD|ZDF HD|ZDFinfo HD|INFO HD|ZDFneo HD|neo HD|MDR Sachsen HD|WDR HD Köln|arte HD|NDR FS NDS HD|phoenix HD|3sat HD|BR Süd HD|rbb Berlin HD|KiKA HD|hr-fernsehen HD|SWR RP HD|DF1 HD|SR Fernsehen HD|ALEX BERLIN HD|Parlamentsfernsehen HD|rbb Brandenburg HD|Bibel TV HD|DELUXE MUSIC HD|123.live HD|HSE HD|HSE Extra HD|QVC HD|QVC ZWEI HD|QVC STYLE HD|Shop LC HD'.split('|');
+var SD='RTL|ProSieben|VOX|SAT.1|kabel eins|RTLZWEI|COMEDY CENTRAL|ProSieben MAXX|ntv|NITRO|DMAX|Kabel Eins Doku|SUPER RTL|RTLup|TLC|SAT.1 GOLD|WELT|Disney TV|sixx|TELE 5|Nick|VOXup|SPORT1|N24 Doku|DELUXE MUSIC|TOGGO plus|Eurosport 1|MTV|HOME & GARDEN TV|NICETV|Spreekanal|TV BERLIN|HSE Trend|Juwelo|ANIXE+|Spirit TV|Al Jazeera International (eng)|BBC News (eng)|CGTN|CNBC (eng)|CNN International (eng)|DIE NEUE ZEIT TV|DOKUSAT|euronews|Hope TV|K-TV|SonLife (eng)|DMF|DMF2'.split('|');
+var OTHER=HD.length+SD.length,order={},more=false;
+function plain(s){return fold(s).replace(/[^a-z0-9]+/g,' ').trim()}
+HD.concat(SD).forEach(function(x,i){order[plain(x)]=i});
+function rank(c){var k=plain(c.name);return order.hasOwnProperty(k)?order[k]:OTHER}
+function moreRow(t,count){
+  var b=document.createElement('button');b.type='button';b.className='more';b.setAttribute('aria-expanded',String(more));
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span></span><span class="tag"></span>';
+  b.children[1].textContent=t;b.children[2].textContent=count;return b;
+}
 function channels(r){loading=false;failed=r.error||'';if(r.list){all=r.list;playing=r.playing||playing}draw()}
 function loadChannels(fresh){if(loading)return;loading=true;failed='';if(fresh)all=null;draw();send({t:'channels',fresh:!!fresh})}
 function note(t,label,fn){var d=document.createElement('div');d.className='empty form';var p=document.createElement('p');p.textContent=t;d.appendChild(p);if(label){var a=document.createElement('div');a.className='actions';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;a.appendChild(b);d.appendChild(a)}$('list').appendChild(d)}
@@ -332,11 +349,19 @@ function draw(){
   if(!all)return;
   if(!all.length)return note('TV\'de kayıtlı kanal yok. Önce TV\'nin kendi menüsünden kanal araması yap, sonra listeyi yenile.','Yenile',function(){loadChannels(true)});
   var q=fold($('q').value.trim()),f=document.createDocumentFragment(),n=0;
-  all.forEach(function(c){
-    if((c.radio?'radio':'tv')!==kind||(q&&fold(c.name).indexOf(q)<0&&String(c.no).replace(/^0+/,'').indexOf(q.replace(/^0+(?=.)/,''))!==0))return;
+  var tv=all.filter(function(c){return (c.radio?'radio':'tv')===kind}),cable=kind==='tv'&&tv.filter(function(c){return rank(c)<OTHER}).length>=20;
+  function hit(c){return !q||fold(c.name).indexOf(q)>=0||String(c.no).replace(/^0+/,'').indexOf(q.replace(/^0+(?=.)/,''))===0}
+  function rows(list){list.forEach(function(c){
     var b=document.createElement('button');b.type='button';b.className='ch';b.dataset.uri=c.uri;
     [['meta',String(c.no).replace(/^0+(?=.)/,'')],['',c.name],['tag','']].forEach(function(x){var s=document.createElement('span');s.className=x[0];s.textContent=x[1];b.appendChild(s)});
     f.appendChild(b);n++;
+  })}
+  if(!cable)rows(tv.filter(hit));
+  else [['HD',0,HD.length],['SD',HD.length,OTHER],['Açılmayanlar ve diğerleri',OTHER,OTHER+1]].forEach(function(g){
+    var list=tv.filter(function(c){var r=rank(c);return r>=g[1]&&r<g[2]&&hit(c)}).sort(function(a,b){return rank(a)-rank(b)});
+    if(!list.length)return;
+    if(g[1]===OTHER&&!q){f.appendChild(moreRow(g[0],list.length));n++;if(more)rows(list);return}
+    var h=document.createElement('h2');h.className='sec';h.textContent=g[0];f.appendChild(h);rows(list);
   });
   if(!n)return note('Aramaya uyan kanal yok.','Aramayı temizle',function(){$('q').value='';draw()});
   box.appendChild(f);mark();
@@ -346,7 +371,7 @@ $('key-back').onclick=$('ch-back').onclick=function(){show(false)};
 $('ch-load').onclick=function(){loadChannels(true)};
 $('q').oninput=draw;
 $('kinds').onclick=function(e){if(e.target.dataset.kind){kind=e.target.dataset.kind;draw()}};
-$('list').onclick=function(e){var b=e.target.closest('.ch');if(!b)return;if(document.activeElement===$('q'))$('q').blur();state('Açılıyor: '+b.children[1].textContent);send({t:'play',uri:b.dataset.uri,name:b.children[1].textContent})};
+$('list').onclick=function(e){if(e.target.closest('.more')){more=!more;draw();document.querySelector('.more').focus({preventScroll:true});return}var b=e.target.closest('.ch');if(!b)return;if(document.activeElement===$('q'))$('q').blur();state('Açılıyor: '+b.children[1].textContent);send({t:'play',uri:b.dataset.uri,name:b.children[1].textContent})};
 
 /* Tuslar. Basili tutunca tekrar eder, onceki komut bitmeden yenisi gitmez. */
 var timer=null,skip=false;
@@ -396,7 +421,7 @@ $('form').onsubmit=function(e){
 };
 inputs([1,2,3,4].map(function(n){return{port:n}}));
 /*CFG*/
-if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:['Das Erste HD','ZDF HD','rbb Fernsehen Berlin','RTL','SAT.1','ProSieben','3sat','ARTE','KiKA','TRT 1','Bayerisches Fernsehen Süd mit einem sehr langen Namen'].map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
+if(window.__demo==='kanal'){view('channels');state('Bağlı: KDL-50W815B');channels({list:HD.slice(0,8).concat(SD.slice(0,14),['RTL HD','Sky One','Bayerisches Fernsehen Süd mit einem sehr langen Namen']).map(function(n,i){return{uri:'tv:'+i,no:('00'+(i+1)).slice(-3),name:n}}).concat([{uri:'tv:r',no:'900',name:'radioeins',radio:true}]),playing:'tv:1'})}
 else if(window.__demo==='tus'){view('keys');state('Bağlı: KDL-50W815B');$('apps').hidden=false}
 else if(window.__demo){var ornek=[{port:1,label:'Mi Box'},{port:2,label:'Chromecast'},{port:3},{port:4}];inputs(ornek);nameFields(ornek);$('names').hidden=false;setActive('1');state('Bağlı: KDL-50W815B');show(window.__demo==='setup')}else if(window.__cfg)receive({config:window.__cfg});
 })();
