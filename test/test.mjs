@@ -165,15 +165,15 @@ for(const [k,c] of B)await press(`#box [data-key=${k}]`,c);ok('kutu ekranindaki 
 {const h=await page.evaluate(()=>[document.documentElement.scrollHeight,document.documentElement.scrollWidth]);ok('kutu ekrani 390x760 sigar ('+h+')',h[0]<=760&&h[1]<=390)}
 tv.log=[];await page.tap('#box [data-cmd=boxpower]');await wait(300);ok('kapatirken soyler',await yazi()==='Cihaz kapatılıyor');await page.tap('#box [data-key=Up]');await wait(5200);
 ok('kutu tek tusla kapanir, arada basilan tus karismaz',iz()==='Sync,Asagi,OK,Asagi,Asagi,Asagi,Asagi,OK'&&tv.on,iz());
-const yesil=()=>page.evaluate(()=>{const e=document.createElement('i');e.style.color='var(--ok)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();const b=document.querySelector('#box [data-cmd=boxpower]');return getComputedStyle(b).backgroundColor===c&&getComputedStyle(b).backgroundImage==='none'});
-ok('kapaninca dugme yesil ve acma tusu',await yesil()&&await guc()==='Cihazı aç'&&await box());tv.uri='';await don();await wait(400);ok('kaynak okunamasa da yesil kalir',await yesil()&&await box());tv.uri=KUTU;
-tv.log=[];await page.tap('#box [data-cmd=boxpower]');await wait(2200);ok('acma tusu cihaz listesini acar, kaynagi degistirmez',iz()==='Sync,OK'&&tv.uri===KUTU&&/listeden/.test(await yazi()),iz());
-await page.tap('#box [data-key=Down]');await wait(300);ok('listede gezinmek acik saydirmaz',await yesil());await page.evaluate(()=>{const n=Date.now;Date.now=()=>n()+40000});await page.tap('#box [data-key=VolumeUp]');await wait(200);ok('ses tusu acik saymaz',await yesil());await page.tap('#box [data-key=Down]');await wait(300);ok('sonra gezinince acik sayilir',!await yesil()&&await guc()==='Cihazı kapat'&&!kayit().asleep);
+const soluk=()=>page.evaluate(()=>!document.querySelector('#box [data-cmd=boxpower]').classList.contains('power'));
+ok('kapaninca nasil acilacagini soyler',/kendi kumandası/.test(await yazi())&&await soluk()&&await guc()==='Cihaz kapalı'&&kayit().asleep==='1',await yazi());
+tv.log=[];await page.tap('#box [data-cmd=boxpower]');await wait(2200);ok('kapaliyken guc tusu menuyu acmaz',!tv.log.length&&/^Cihaz kapalı/.test(await yazi()),iz());
+await page.tap('#box [data-key=VolumeUp]');await wait(200);ok('ses tusu acik saymaz',await soluk());await page.tap('#box [data-key=Down]');await wait(300);ok('gezinince acik sayilir',!await soluk()&&await guc()==='Cihazı kapat'&&!kayit().asleep);
 tv.log=[];await page.tap('#box [data-cmd=boxhome]');await wait(3700);ok('kutunun ana ekrani',iz()==='Sync,Asagi,OK,OK',iz());
 await page.tap('#box-open');ok('kutu ekranindan ayarlar',await page.isVisible('#setup')&&await page.inputValue('#name2')==='Chromecast');await page.uncheck('[data-show="2"]');await page.tap('#names [type=submit]');await wait(300);ok('gizlenen girisin adi silinir',await page.inputValue('#name2')==='');await page.tap('#cancel');ok('ayarlardan kutuya doner, gizli giris yok',await box()&&await sec()==='TV,Mi Box S*',await sec());
 await page.tap('#box-open');await page.check('[data-show="2"]');await page.fill('#name2','Xbox');await page.tap('#names [type=submit]');await wait(300);await page.tap('#cancel');ok('yeniden gosterilir, konsol kumanda secimine girmez',await page.locator('[data-src="2"]').count()===1&&await sec()==='TV,Mi Box S*',await sec());
 tv.on=false;await don();await wait(400);ok('TV kapaliyken dogru yonlendirir',await box()&&/TV kumandasını seçip aç/.test(await yazi()),await yazi());tv.on=true;await wait(4500);await page.tap('#box [data-go=tv]');
-await page.tap('#remote [data-cmd=power]');await wait(300);ok('TV kapaninca kutu da kapali sayilir',!tv.on&&kayit().asleep==='*');closeView();await p;
+await page.tap('#remote [data-cmd=power]');await wait(300);ok('TV kumandasinin guc tusu TV yi kapatir',!tv.on);tv.on=true;closeView();await p;
 }else{
 kc.set('tv-kumanda',JSON.stringify({ip:TVIP,psk:PSK,model:'KDL-50W815B'}));
 mode='';p=run();await wait(1300);

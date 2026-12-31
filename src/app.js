@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 16;
+const VERSION = 17;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -81,7 +81,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: (cfg && cfg.asleep) || "", screen: (cfg && cfg.screen) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: cfg && /^[1-4]$/.test(cfg.asleep) ? cfg.asleep : "", screen: (cfg && cfg.screen) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
@@ -162,28 +162,21 @@ async function boxMenu(down) {
     await ircc(cfg, key);
   }
 }
-// Uyuyan kutuyu girisi secmek de, yayina gidip cihazi API ile secmek de uyandirmadi (surum 14 ve 15).
-// Simdilik Sync Menu'deki Cihaz Secimi acilir, cihazi kullanici secer.
-async function boxOn() {
-  await ircc(cfg, "SyncMenu");
-  await pause(1500);
-  if (!stop) await ircc(cfg, "Confirm");
-}
-// asleep: kapali bilinen kutunun girisi, "*" hepsi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
+// Kapali kutuyu acma yolu yok: ne TV'nin cihaz listesinde ne agda gorunuyor (31.12.2026). Kendi kumandasi gerekir.
+// asleep: buradan kapatilan kutunun girisi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
 function setAsleep(v) { if ((cfg.asleep || "") !== v) { cfg.asleep = v; store(); } return v; }
 async function box(m) {
   const port = String(m.port);
   if (!/^[1-4]$/.test(port)) return { t: "box" };
-  if (m.do === "on") { await boxOn(); return { t: "box", asleep: setAsleep(port), state: "TV'deki listeden cihazı seç" }; }
   const now = await source();
   if (now && now !== port) return { t: "box", now, state: "Önce TV'yi bu cihaza geçir" }; // menu baska cihaza giderdi
   await boxMenu(BOX_MENU[m.do === "off" ? "off" : "home"]);
-  return m.do === "off" ? { t: "box", asleep: setAsleep(port), state: "Kapatma komutu gönderildi" } : { t: "box", state: connected(cfg) };
+  return m.do === "off" ? { t: "box", asleep: setAsleep(port), state: "Cihaz kapatıldı. Açmak için kendi kumandası gerekir." } : { t: "box", state: connected(cfg) };
 }
 async function power() {
   let p = null;
   try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
-  if (p === "active") { await ircc(cfg, "PowerOff"); return { asleep: setAsleep("*"), state: "TV kapatılıyor" }; }
+  if (p === "active") { await ircc(cfg, "PowerOff"); return { state: "TV kapatılıyor" }; }
   if (!p) { await ircc(cfg, "Power"); return { state: "Güç komutu gönderildi" }; }
   try { await rest(cfg, "system", "setPowerStatus", [{ status: true }]); }
   catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "TvPower"); }
