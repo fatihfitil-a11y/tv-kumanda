@@ -219,7 +219,7 @@ var tick=0;(function beat(){tick++;requestAnimationFrame(beat)})();
 window.__put=function(replies){heard=Date.now();replies.forEach(function(r){pending=Math.max(0,pending-1);receive(r)});return 'ok'};
 setTimeout(function(){if(!linked){var t='Ekran açıldı ama Scriptable ile bağlantı kurulamadı (B1).';state(t,true);err('form',t)}},5000);
 
-function state(t,bad){['state','ch-state','key-state'].forEach(function(id){$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
+function state(t,bad){['state','ch-state','key-state'].forEach(function(id){if($(id).textContent!==t)$(id).textContent=t;$(id).classList.toggle('bad',!!bad)})}
 function err(id,t){var e=$(id+'-err');e.textContent=t||'';e.hidden=!t;var f=$(id);if(f&&f.tagName==='INPUT'){if(t)f.setAttribute('aria-invalid','true');else f.removeAttribute('aria-invalid')}}
 function view(id){$('boot').hidden=true;['remote','channels','keys','setup'].forEach(function(v){$(v).hidden=v!==id});scrollTo(0,0)}
 function show(setup){view(setup?'setup':'remote')}
@@ -231,11 +231,17 @@ function inputs(list){
   add('Kanallar','',{open:'channels'});
 }
 function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
+/* TV kapaliyken birkac saniyede bir sorar, acilinca yazi kendiliginden duzelir. */
+var retry=null;
+function watchTv(off){
+  clearTimeout(retry);
+  if(off)retry=setTimeout(function(){if(document.hidden||pending||!$('setup').hidden)watchTv(true);else send({t:'check',auto:true})},3000);
+}
 function receive(r){
   if(r.config){ver=r.config.version;$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=!saved;inputs(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
   if(r.config)$('apps').hidden=!r.config.apps;
   if('apps' in r)$('apps').hidden=!r.apps;
-  if(r.state)state(r.state,r.bad);
+  if(r.state){state(r.state,r.bad);watchTv(r.off)}
   if(r.t==='channels')channels(r);
   if(r.t==='update'){upBusy=false;$('up-state').textContent=r.msg;$('up-state').className=r.bad?'err':'meta';if(r.backup)$('revert').hidden=false}
   if(r.t==='play'&&r.uri){playing=r.uri;mark()}

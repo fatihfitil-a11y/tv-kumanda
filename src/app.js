@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 9;
+const VERSION = 10;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -30,7 +30,7 @@ const CODES = {
 };
 const KEYS = 2; // CODES listesine tus eklenince 1 artir, kayitli TV kodlari tazelensin
 const HDMI = [1, 2, 3, 4].map(n => ({ port: n, label: "HDMI " + n }));
-const NO_ANSWER = "TV cevap vermiyor. TV açık ve aynı Wi-Fi ağında mı?";
+const NO_ANSWER = "TV uykuda olabilir. Orijinal kumandayla aç. Açıksa telefonun Wi-Fi bağlantısına bak.";
 const BAD_KEY = "TV kodu kabul etmedi. Ayarlar'dan Pre-Shared Key'i kontrol et.";
 
 let cfg = null;
@@ -84,13 +84,13 @@ function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
 const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: (cfg && cfg.inputs) || HDMI, version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
-  if (e.kind === "net") return { state: NO_ANSWER, bad: true };
+  if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
   if (e.kind === "auth") return { state: BAD_KEY, bad: true };
   return { state: "TV bu komutu şu an kabul etmedi.", bad: true };
 }
 
-async function powerState(c) {
-  const r = await rest(c, "system", "getPowerStatus");
+async function powerState(c, timeout) {
+  const r = await rest(c, "system", "getPowerStatus", [], timeout);
   return r[0] && r[0].status;
 }
 // TV'nin kendi tus kodlari. SEN (uygulamalar) icin yedek kod yok, TV verirse dugmesi gorunur.
@@ -102,11 +102,13 @@ async function readCodes(c) {
     if (list.length) { c.codes = codes; c.keys = KEYS; }
   } catch (e) {}
 }
-async function check() {
+// off: TV kapali ya da uykuda, sayfa arada bir yeniden sorar (auto). O sirada tuslar uzun beklemesin diye sure kisa.
+async function check(auto) {
   try {
-    const p = await powerState(cfg);
+    const p = await powerState(cfg, auto ? 2 : 4);
     if (cfg.keys !== KEYS) { await readCodes(cfg); store(); }
-    return { apps: hasApps(), state: p && p !== "active" ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
+    const off = !!p && p !== "active";
+    return { apps: hasApps(), off, state: off ? "TV kapalı. Güç tuşuyla açmayı dene." : connected(cfg) };
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
@@ -291,7 +293,7 @@ async function handle(m) {
     if (m.t === "save") return { t: "save", ...(await connect(m)) };
     if (m.t === "update") return await update(!!m.revert);
     if (!cfg) return {};
-    if (m.t === "check") return await check();
+    if (m.t === "check") return await check(m.auto);
     if (m.t === "power") return await power();
     if (m.t === "tv") return await toTv();
     if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };

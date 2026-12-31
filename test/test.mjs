@@ -7,7 +7,7 @@ const CH=Array.from({length:123},(_,i)=>({uri:'tv:dvbc?trip=1.'+i,title:i===0?'D
 // Iki parca ayni anda calisir: 1 tuslar ve ekranlar, 2 acilma, uyku ve kapanma
 const PART=process.argv[2];
 if(!PART){const {spawn}=await import('child_process');const r=await Promise.all(['1','2'].map(n=>new Promise(d=>{let o='';const c=spawn(process.execPath,['test/test.mjs',n]);c.stdout.on('data',x=>o+=x);c.stderr.on('data',x=>o+=x);c.on('close',k=>{console.log(o);d(k)})})));process.exit(r.some(k=>k!==0)?1:0)}
-const PSK='4711',tv={uri:'extInput:hdmi?port=1',tvKey:true,lists:0,infos:0,sen:true,empty:false,on:true,log:[],mode:'ok',authFail:0,delay:0};
+const PSK='4711',tv={uri:'extInput:hdmi?port=1',tvKey:true,lists:0,sorgu:0,infos:0,sen:true,empty:false,on:true,log:[],mode:'ok',authFail:0,delay:0};
 const srv=http.createServer((q,s)=>{let b='';q.on('data',d=>b+=d).on('end',async()=>{
   if(tv.mode==='dead'){return}
   if(tv.delay)await new Promise(r=>setTimeout(r,tv.delay));
@@ -26,7 +26,7 @@ const srv=http.createServer((q,s)=>{let b='';q.on('data',d=>b+=d).on('end',async
   if(m.method==='setPlayContent'){if(A.uri==='tv:'||CH.some(c=>c.uri===A.uri)){tv.uri=A.uri;return ok([])}return s.end('{"error":[3,"Illegal Argument"]}')}
   if(m.method==='getInterfaceInformation')return ok([{productName:'BRAVIA',modelName:'KDL-50W815B'}]);
   if(m.method==='getSystemInformation')return ok([{model:'KDL-50W815B'}]);
-  if(m.method==='getPowerStatus')return ok([{status:tv.on?'active':'standby'}]);
+  if(m.method==='getPowerStatus'&&++tv.sorgu)return ok([{status:tv.on?'active':'standby'}]);
   if(m.method==='setPowerStatus'){tv.on=true;return ok([])}
   if(m.method==='getRemoteControllerInfo'&&++tv.infos)return ok([{bundled:true},[{name:'PowerOff',value:'POWEROFF'},{name:'VolumeUp',value:'VOLUP'},{name:'Return',value:'RET'},{name:'Pause',value:'PAUSETV'},...(tv.sen?[{name:'SEN',value:'SENTV'}]:[])]]);
   if(m.method==='getCurrentExternalInputsStatus')return ok([[1,2,3,4].map(n=>({uri:'extInput:hdmi?port='+n,label:n===1?'Mi Box S':''}))]);
@@ -86,8 +86,9 @@ tv.log=[];const bx=await page.locator('[data-key=VolumeUp]').boundingBox();await
 tv.log=[];await page.focus('[data-key=VolumeUp]');await page.keyboard.press('Enter');await wait(200);ok('VoiceOver/klavye ile de calisir',tv.log.length===1,tv.log.length);tv.delay=0;
 await page.tap('[data-cmd=power]');await wait(250);ok('guc: kapatir',!tv.on);
 await page.tap('[data-cmd=power]');await wait(250);ok('guc: beklemeden acar',tv.on&&await st()==='TV açılıyor');
-tv.mode='dead';await page.tap('[data-key=Mute]');await wait(4400);ok('TV cevap vermezse soyler',/cevap vermiyor/.test(await st()));await page.screenshot({path:'onizleme/hata.png'});
-tv.mode='ok';await page.tap('[data-key=Mute]');await wait(200);ok('TV donunce toparlar',await st()==='Bağlı: KDL-50W815B');
+tv.mode='dead';await page.tap('[data-key=Mute]');await wait(4400);ok('TV cevap vermezse soyler',/^TV uykuda olabilir/.test(await st()));await page.screenshot({path:'onizleme/hata.png'});
+await wait(6000);ok('beklerken yazi durur',/^TV uykuda olabilir/.test(await st()),await st());tv.log=[];tv.mode='ok';await wait(6000);ok('TV donunce dokunmadan toparlar',await st()==='Bağlı: KDL-50W815B'&&!tv.log.length,await st());await press('[data-key=Mute]','AAAAAQAAAAEAAAAUAw==');
+tv.on=false;await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await wait(400);ok('kapali TV soylenir',/^TV kapalı/.test(await st()),await st());tv.on=true;await wait(4500);ok('orijinal kumandayla acilinca anlar',await st()==='Bağlı: KDL-50W815B',await st());{const n=tv.sorgu;await wait(5000);ok('bagliyken bosuna sormaz',tv.sorgu===n,tv.sorgu-n)}
 await page.tap('#open');const up=()=>page.textContent('#up-state');const tapUp=async s=>{await page.tap(s);await wait(400)};
 ok('kurulu surum yazar',await up()===`Sürüm ${VER} kurulu.`&&!await page.isVisible('#revert'),await up());
 gh.code=SRC;await tapUp('#update');ok('ayni surum: degisiklik yok',/en yenisi/.test(await up())&&FS[SELF]===SRC,await up());
