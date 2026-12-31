@@ -395,7 +395,9 @@ function boxDo(what,p){
   if(Date.now()<boxBusy)return;boxBusy=Date.now()+15000;
   state({off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor'}[what]);send({t:'box',do:what,port:p});
 }
-function boxPowerLook(){var b=document.querySelector('[data-cmd=boxpower]'),off=!!pick&&asleep===pick;b.classList.toggle('power',!off);b.title=off?'Cihaz kapalı':'Cihazı kapat';b.setAttribute('aria-label',b.title)}
+/* Chromecast'te guc tusu kapatmaz, ana ekrana doner. */
+function isCast(){return iconFor(boxName())==='cast'}
+function boxPowerLook(){var b=document.querySelector('[data-cmd=boxpower]'),cast=isCast(),off=!cast&&!!pick&&asleep===pick;b.classList.toggle('power',!off);b.title=cast?'Ana ekrana dön':off?'Cihaz kapalı':'Cihazı kapat';b.setAttribute('aria-label',b.title)}
 $('box-pad').appendChild(document.querySelector('.dial').cloneNode(true));
 $('box').appendChild(document.querySelector('.five').cloneNode(true));
 /* Kaynak kartlari. Simge cihaz adindan secilir. */
@@ -508,6 +510,7 @@ $('list').onclick=function(e){if(e.target.closest('.more')){more=!more;draw();do
 var timer=null,skip=false;
 function fire(b){
   var c=b.dataset.cmd,k=b.dataset.key,m;
+  if(c==='boxpower'&&isCast())c='boxhome';
   if(c==='boxpower')return asleep===pick?state('Cihaz kapalı. Kendi kumandasıyla açtıysan önce bir ok tuşuna bas.'):boxDo('off',pick);
   if(c==='boxhome')return boxDo('home',pick);
   if(Date.now()<boxBusy)return;
@@ -570,7 +573,7 @@ else if(window.__demo){var ornek=[{port:1,name:'Mi Box'},{port:2,name:'Chromecas
 </html>
 `;
 
-const VERSION = 17;
+const VERSION = 18;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
