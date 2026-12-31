@@ -393,9 +393,9 @@ function go(p){pick=p==='tv'?'':p;show(false);send({t:'screen',port:pick})}
 var asleep='',boxBusy=0;
 function boxDo(what,p){
   if(Date.now()<boxBusy)return;boxBusy=Date.now()+15000;
-  state({off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor'}[what]);send({t:'box',do:what,port:p});
+  state({off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor',cast:'Chromecast ana ekrana dönüyor'}[what]);send({t:'box',do:what,port:p});
 }
-/* Chromecast'te guc tusu kapatmaz, ana ekrana doner. */
+/* Chromecast'te guc ve Home tuslari acik uygulamayi kapatir, fotografli ekran gelir. */
 function isCast(){return iconFor(boxName())==='cast'}
 function boxPowerLook(){var b=document.querySelector('[data-cmd=boxpower]'),cast=isCast(),off=!cast&&!!pick&&asleep===pick;b.classList.toggle('power',!off);b.title=cast?'Ana ekrana dön':off?'Cihaz kapalı':'Cihazı kapat';b.setAttribute('aria-label',b.title)}
 $('box-pad').appendChild(document.querySelector('.dial').cloneNode(true));
@@ -510,7 +510,7 @@ $('list').onclick=function(e){if(e.target.closest('.more')){more=!more;draw();do
 var timer=null,skip=false;
 function fire(b){
   var c=b.dataset.cmd,k=b.dataset.key,m;
-  if(c==='boxpower'&&isCast())c='boxhome';
+  if((c==='boxpower'||c==='boxhome')&&isCast())return boxDo('cast',pick);
   if(c==='boxpower')return asleep===pick?state('Cihaz kapalı. Kendi kumandasıyla açtıysan önce bir ok tuşuna bas.'):boxDo('off',pick);
   if(c==='boxhome')return boxDo('home',pick);
   if(Date.now()<boxBusy)return;
@@ -573,7 +573,7 @@ else if(window.__demo){var ornek=[{port:1,name:'Mi Box'},{port:2,name:'Chromecas
 </html>
 `;
 
-const VERSION = 18;
+const VERSION = 19;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -731,9 +731,47 @@ async function boxMenu(down) {
 // Kapali kutuyu acma yolu yok: ne TV'nin cihaz listesinde ne agda gorunuyor (31.12.2026). Kendi kumandasi gerekir.
 // asleep: buradan kapatilan kutunun girisi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
 function setAsleep(v) { if ((cfg.asleep || "") !== v) { cfg.asleep = v; store(); } return v; }
+// Eski Chromecast HDMI'dan yalnizca Geri ve oynatma tuslarini dinliyor, uygulama acik kaliyor. Fotografli ana ekran
+// icin uygulama agdan kapatilir (DIAL, 8008). Mi Box da bu kapiyi acabilir, bu yuzden modele bakilir.
+const CAST_APPS = ["YouTube", "Netflix"];
+async function castHttp(ip, method, path, timeout) {
+  const r = new Request("http://" + ip + ":8008" + path);
+  r.method = method;
+  r.timeoutInterval = timeout || 3;
+  r.allowInsecureRequest = true;
+  let text = "";
+  try { text = await r.loadString(); } catch (e) {}
+  return { status: (r.response && r.response.statusCode) || 0, text: text || "" };
+}
+const isChromecast = async ip => /<modelName>\s*Chromecast/i.test((await castHttp(ip, "GET", "/ssdp/device-desc.xml", 1.5)).text);
+async function castHome() {
+  let ip = cfg.cast;
+  if (!ip || !(await isChromecast(ip))) {
+    ip = await scan(cfg.ip.replace(/\.\d+$/, ""), async x => (await isChromecast(x)) && x);
+    if (!ip) return "Chromecast Wi-Fi'de bulunamadı";
+    cfg.cast = ip;
+    store();
+  }
+  const codes = [];
+  for (const app of CAST_APPS) {
+    const path = "/apps/" + app, running = r => /<state>\s*running/i.test(r.text);
+    const now = await castHttp(ip, "GET", path);
+    codes.push(now.status);
+    if (!running(now)) continue;
+    const run = (/<link[^>]*rel="run"[^>]*href="([\w-]+)"/.exec(now.text) || /<link[^>]*href="([\w-]+)"[^>]*rel="run"/.exec(now.text) || [])[1] || "run";
+    for (const target of [path + "/" + run, path]) {
+      codes.push((await castHttp(ip, "DELETE", target)).status);
+      await pause(1000);
+      if (!running(await castHttp(ip, "GET", path))) return "Chromecast ana ekrana döndü";
+    }
+    return "Chromecast uygulamayı kapatmadı (Kod: " + codes.join("/") + ")";
+  }
+  return "Chromecast'te kapatılacak uygulama görünmüyor (Kod: " + codes.join("/") + ")";
+}
 async function box(m) {
   const port = String(m.port);
   if (!/^[1-4]$/.test(port)) return { t: "box" };
+  if (m.do === "cast") return { t: "box", state: await castHome() };
   const now = await source();
   if (now && now !== port) return { t: "box", now, state: "Önce TV'yi bu cihaza geçir" }; // menu baska cihaza giderdi
   await boxMenu(BOX_MENU[m.do === "off" ? "off" : "home"]);
@@ -761,30 +799,35 @@ async function connect(m) {
   }
   c.model = info[0] && info[0].model;
   await readCodes(c);
-  for (const k of ["names", "hidden", "asleep", "screen"]) if (cfg && cfg[k]) c[k] = cfg[k];
+  for (const k of ["names", "hidden", "asleep", "screen", "cast"]) if (cfg && cfg[k]) c[k] = cfg[k];
   await readInputs(c);
   cfg = c;
   store();
   return { config: pageConfig() };
 }
 
+// Agdaki 254 adresi ayni anda 64'erli dener, test'in ilk dolu yanitini verir.
+async function scan(net, test) {
+  let next = 1, hit = null;
+  const worker = async () => {
+    while (!stop && !hit && next < 255) {
+      const ip = net + "." + next++;
+      try { const r = await test(ip); if (r && !hit) hit = r; } catch (e) {}
+    }
+  };
+  await Promise.all(Array.from({ length: 64 }, worker));
+  return hit;
+}
 async function find(hint) {
   const nets = ["192.168.2", "192.168.178", "192.168.1", "192.168.0"];
   const own = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\./.exec(hint || "");
   if (own) nets.unshift(own[1]);
   for (const net of [...new Set(nets)]) {
     if (stop) break;
-    let next = 1, hit = null;
-    const worker = async () => {
-      while (!stop && !hit && next < 255) {
-        const ip = net + "." + next++;
-        try {
-          const r = await rest({ ip }, "system", "getInterfaceInformation", [], 1.5);
-          if (r[0] && !hit) hit = { ip, name: r[0].modelName || r[0].productName || "Sony TV" };
-        } catch (e) {}
-      }
-    };
-    await Promise.all(Array.from({ length: 64 }, worker));
+    const hit = await scan(net, async ip => {
+      const r = await rest({ ip }, "system", "getInterfaceInformation", [], 1.5);
+      return r[0] && { ip, name: r[0].modelName || r[0].productName || "Sony TV" };
+    });
     if (hit) return hit;
   }
   return {};

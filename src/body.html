@@ -327,9 +327,9 @@ function go(p){pick=p==='tv'?'':p;show(false);send({t:'screen',port:pick})}
 var asleep='',boxBusy=0;
 function boxDo(what,p){
   if(Date.now()<boxBusy)return;boxBusy=Date.now()+15000;
-  state({off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor'}[what]);send({t:'box',do:what,port:p});
+  state({off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor',cast:'Chromecast ana ekrana dönüyor'}[what]);send({t:'box',do:what,port:p});
 }
-/* Chromecast'te guc tusu kapatmaz, ana ekrana doner. */
+/* Chromecast'te guc ve Home tuslari acik uygulamayi kapatir, fotografli ekran gelir. */
 function isCast(){return iconFor(boxName())==='cast'}
 function boxPowerLook(){var b=document.querySelector('[data-cmd=boxpower]'),cast=isCast(),off=!cast&&!!pick&&asleep===pick;b.classList.toggle('power',!off);b.title=cast?'Ana ekrana dön':off?'Cihaz kapalı':'Cihazı kapat';b.setAttribute('aria-label',b.title)}
 $('box-pad').appendChild(document.querySelector('.dial').cloneNode(true));
@@ -444,7 +444,7 @@ $('list').onclick=function(e){if(e.target.closest('.more')){more=!more;draw();do
 var timer=null,skip=false;
 function fire(b){
   var c=b.dataset.cmd,k=b.dataset.key,m;
-  if(c==='boxpower'&&isCast())c='boxhome';
+  if((c==='boxpower'||c==='boxhome')&&isCast())return boxDo('cast',pick);
   if(c==='boxpower')return asleep===pick?state('Cihaz kapalı. Kendi kumandasıyla açtıysan önce bir ok tuşuna bas.'):boxDo('off',pick);
   if(c==='boxhome')return boxDo('home',pick);
   if(Date.now()<boxBusy)return;
