@@ -31,7 +31,7 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Tuş kodları: `CODES` yedek listedir, TV `getRemoteControllerInfo` ile kendi listesini verirse o kullanılır. `CODES`e tuş eklenince `KEYS` sayısını 1 artır ki kayıtlı liste tazelensin.
 - Orijinal kumanda RM-ED060. Bilerek eklenmeyenler: DISCOVER, RELATED SEARCH ve SOCIAL VIEW (eski internet servisleri), DIGITAL/ANALOG, REC, TV PAUSE ve TITLE LIST (TV'ye kayıtlı USB disk ister). SEN (uygulamalar) yalnızca TV kodunu verirse görünür.
 - Kanallar: `getSourceList` (scheme tv), `getContentList` 50'şer 50'şer. Kanal açma: `setPlayContent`.
-- Bekleme: kapandıktan kısa süre sonra ağdan açılıyor. Bir gece sonra TV hiç cevap vermedi, oysa Uzaktan Başlatma açıktı ve adres değişmemişti (Wi-Fi). Yakın modellerde (KDL-42W805A, 42W800B) uzun beklemeden yalnızca Wake on LAN uyandırıyor. Scriptable bildiğimiz kadarıyla UDP gönderemiyor, bu yüzden ayrı bir uygulama ve Kısayollar adımı denenecek.
+- Bekleme: kapandıktan kısa süre sonra ağdan açılıyor. Bir gece sonra TV hiç cevap vermedi, oysa Uzaktan Başlatma açıktı ve adres değişmemişti (TV kabloyla bağlı). Yakın modellerde (KDL-42W805A, 42W800B) uzun beklemeden yalnızca Wake on LAN uyandırıyor. Scriptable bildiğimiz kadarıyla UDP gönderemiyor, bu yüzden ayrı bir uygulama ve Kısayollar adımı denenecek.
 
 ## Durum
 - Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi). Sürüm 9: kısayoldan açınca "cancelled" uyarısı artık gelmiyor.
