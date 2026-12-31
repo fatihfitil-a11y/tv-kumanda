@@ -40,6 +40,6 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Açık kaynak `source()` ile okunur, kartta işaretlenir.
 
 ## Durum
-- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi). Sürüm 9: kısayoldan açınca "cancelled" uyarısı artık gelmiyor. Sürüm 10 için "çalışıyor" dedi.
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), yeni arayüz (sürüm 11), kablo sırasına göre kanal menüsü (sürüm 12), kutu ekranı ve Mi Box'ta OK, Geri, oynatma tuşları (sürüm 13).
+- Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi). Sürüm 9: kısayoldan açınca "cancelled" uyarısı artık gelmiyor. Sürüm 10 için "çalışıyor" dedi. Sürüm 13 kuruldu, Mi Box'ta oklar, OK ve Geri çalışıyor.
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), yeni arayüz (sürüm 11), kablo sırasına göre kanal menüsü (sürüm 12), Mi Box'ta oynatma tuşları (sürüm 13).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).
