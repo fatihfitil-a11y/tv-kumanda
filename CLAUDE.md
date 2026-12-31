@@ -23,6 +23,7 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 - Kumanda kapanınca betik hemen durmalı, yoksa Scriptable'da dönen simge kalıyor ve yeniden açılamıyor. `stop` değişkeni bunun için.
 - Ekran kilitlenince ya da uygulama değişince sayfa donar, bu kapanma değildir. Sürüm 6 ve öncesi bunu kapanma sanıp duruyordu. Şimdi `QUIET` kadar uyanık süre hareketsizlik gerekiyor, asıl kapanma haberi `present()`'ten gelir.
 - Sürüm 7 kilit açılınca yanlış "Kumanda durdu" alarmı verebiliyordu (uykuda kaybolan çağrı, testte canlandırıldı). Sürüm 8'de önce "Yeniden bağlanıyor" çıkar, gerçekten durursa kod yazar: sürüm / son yoklamadan beri sn / hareketsiz sn / üst üste hata.
+- Kullanıcı kumandayı Kısayollar'daki "Run Script" adımıyla açıyor. O adım betiğin bitmesini bekler ve "cancelled" uyarısı verir. Sürüm 9'dan beri betik kendini `URLScheme.forRunningScript()` adresiyle (`direkt=1`) yeniden açıp hemen bitiyor, `reopen()`. Yeni açılış gelmezse sonraki açılışta eski yönteme döner.
 - Kullanıcı iCloud Drive kullanmıyor, betik yerel dosya olarak duruyor.
 
 ## TV
@@ -33,5 +34,5 @@ iPhone'da Scriptable içinde çalışan Sony BRAVIA kumandası. Hedef TV: KDL-50
 
 ## Durum
 - Kullanıcının iPhone'unda çalıştığı görüldü: bağlantı, tuşlar (sürüm 2). Sürüm 3 (TV düğmesi, kanal menüsü) için "oldu" dedi. Tuşlar ekranı telefonda görüldü, yani Güncelle düğmesi yeni sürümü kuruyor. Sürüm 8: ekranı kilitleyip denedi, çalışıyor (ne kadar kilitli kaldığını söylemedi).
-- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi).
+- Henüz onaylanmadı: kapatıp tekrar açma düzeltmesi (sürüm 4), beklemedeki TV'yi açma, Tuşlar ekranı (sürüm 6, gerçek TV'de denenmedi), kısayoldan uyarısız açılma (sürüm 9).
 - İstenmedi ama konuşuldu: Xcode ile gerçek iPhone uygulaması (ücretsiz Apple hesabında 7 günde bir yeniden yükleme gerekir).

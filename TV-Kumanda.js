@@ -396,7 +396,7 @@ else if(window.__demo)show(window.__demo==='setup');else if(window.__cfg)receive
 </html>
 `;
 
-const VERSION = 8;
+const VERSION = 9;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -691,58 +691,81 @@ async function handle(m) {
 }
 
 const pause = ms => new Promise(done => Timer.schedule(ms, false, () => done()));
-const view = new WebView();
-const page = () => HTML.replace("/*CFG*/", () => "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";");
-await view.loadHTML(page());
-
-let failure = null, watch = null;
-// Yanit hic gelmezse beklemeyi keser, yoksa dongu orada kalir.
-async function within(ms, promise) {
-  const late = new Promise((_, no) => { watch = Timer.schedule(ms, false, () => no(new Error("sayfa cevap vermedi"))); });
-  try { return await Promise.race([promise, late]); } finally { watch.invalidate(); }
+// Kisayollar'daki "Run Script" adimi betigin bitmesini bekler ve bir sure sonra "cancelled" uyarisi verir.
+// Bu yuzden betik kendini adresiyle yeniden acar ve hemen biter. Yeni acilis gelmezse (denendi kaydi kalirsa)
+// sonraki acilista bu surum icin vazgecilir, kumanda eskisi gibi acilir.
+const START = KC + "-acilis";
+function reopen() {
+  try {
+    if ((args.queryParameters || {}).direkt === "1") { Keychain.set(START, "oldu"); return false; }
+    const [was, info] = (Keychain.contains(START) ? Keychain.get(START) : "").split(":");
+    if (was === "olmuyor" && +info === VERSION) return false;
+    if (was === "denendi") {
+      if (Date.now() - info > 5000) Keychain.set(START, "olmuyor:" + VERSION);
+      return false;
+    }
+    const url = URLScheme.forRunningScript();
+    Keychain.set(START, "denendi:" + Date.now());
+    Safari.open(url + (url.includes("?") ? "&" : "?") + "direkt=1");
+    return true;
+  } catch (e) { return false; }
 }
-const ask = js => within(1500, view.evaluateJavaScript(js, false));
 
-// Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
-// Ekran kilitlenince ya da baska uygulamaya gecince de sayfa durur: bu kapanma sayilmaz. Betik uykudayken gecen
-// zaman sayilmaz (tur basina en cok 5 sn), uyanikken bu kadar hareket yoksa pencere kapanmis demektir.
-// present() hala bekliyorsa kapanmayi kendisi haber verir, OPEN yalnizca son care. Erken donduyse tek isaret QUIET.
-const QUIET = 40000, OPEN = 900000;
-let early = false;
-async function serve() {
-  let errors = 0, tick = -1, quiet = 0, last = Date.now();
-  while (!stop) {
-    let got = null;
-    try { got = JSON.parse(await ask("window.__take(" + Math.round(quiet / 1000) + "," + errors + ")")); errors = 0; }
-    catch (e) { failure = e; errors++; }
-    if (stop) return;
-    const now = Date.now();
-    quiet = got && got.tick !== tick ? 0 : quiet + Math.min(now - last, 5000);
-    last = now;
-    if (got) tick = got.tick;
-    if (quiet > (early ? QUIET : OPEN)) return;
-    if (got && got.cmds.length) {
-      for (const m of got.cmds) {
-        const reply = await handle(m);
-        if (stop) return;
-        try { await ask("window.__put(" + JSON.stringify([reply]) + ")"); } catch (e) { failure = e; }
-        if (stop) return;
-      }
-      last = Date.now();
-    } else {
-      // iOS arka planda sayfayi bellekten silebilir: yeniden kur.
-      if (errors && errors % 10 === 0) { try { await within(5000, view.loadHTML(page())); } catch (e) { failure = e; } }
+async function main() {
+  const view = new WebView();
+  const page = () => HTML.replace("/*CFG*/", () => "window.__cfg=" + JSON.stringify(pageConfig()).replace(/</g, "\\u003c") + ";");
+  await view.loadHTML(page());
+
+  let failure = null, watch = null;
+  // Yanit hic gelmezse beklemeyi keser, yoksa dongu orada kalir.
+  async function within(ms, promise) {
+    const late = new Promise((_, no) => { watch = Timer.schedule(ms, false, () => no(new Error("sayfa cevap vermedi"))); });
+    try { return await Promise.race([promise, late]); } finally { watch.invalidate(); }
+  }
+  const ask = js => within(1500, view.evaluateJavaScript(js, false));
+
+  // Sayfayi yoklar. Yalnizca duz metin donen cagrilar kullanilir, geri cagirma (completion) yok.
+  // Ekran kilitlenince ya da baska uygulamaya gecince de sayfa durur: bu kapanma sayilmaz. Betik uykudayken gecen
+  // zaman sayilmaz (tur basina en cok 5 sn), uyanikken bu kadar hareket yoksa pencere kapanmis demektir.
+  // present() hala bekliyorsa kapanmayi kendisi haber verir, OPEN yalnizca son care. Erken donduyse tek isaret QUIET.
+  const QUIET = 40000, OPEN = 900000;
+  let early = false;
+  async function serve() {
+    let errors = 0, tick = -1, quiet = 0, last = Date.now();
+    while (!stop) {
+      let got = null;
+      try { got = JSON.parse(await ask("window.__take(" + Math.round(quiet / 1000) + "," + errors + ")")); errors = 0; }
+      catch (e) { failure = e; errors++; }
       if (stop) return;
-      await pause(quiet > 1500 ? 500 : 60);
+      const now = Date.now();
+      quiet = got && got.tick !== tick ? 0 : quiet + Math.min(now - last, 5000);
+      last = now;
+      if (got) tick = got.tick;
+      if (quiet > (early ? QUIET : OPEN)) return;
+      if (got && got.cmds.length) {
+        for (const m of got.cmds) {
+          const reply = await handle(m);
+          if (stop) return;
+          try { await ask("window.__put(" + JSON.stringify([reply]) + ")"); } catch (e) { failure = e; }
+          if (stop) return;
+        }
+        last = Date.now();
+      } else {
+        // iOS arka planda sayfayi bellekten silebilir: yeniden kur.
+        if (errors && errors % 10 === 0) { try { await within(5000, view.loadHTML(page())); } catch (e) { failure = e; } }
+        if (stop) return;
+        await pause(quiet > 1500 ? 500 : 60);
+      }
     }
   }
+  const serving = serve();
+  const shownAt = Date.now();
+  await Promise.race([view.present(true), serving]);
+  // Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
+  if (Date.now() - shownAt < 1000) { early = true; await serving; }
+  stop = true;
+  if (watch) watch.invalidate();
+  if (failure) console.error("TV Kumanda: " + failure);
 }
-const serving = serve();
-const shownAt = Date.now();
-await Promise.race([view.present(true), serving]);
-// Normalde present() pencere kapaninca doner: hemen dur. Bir saniyeden once donduyse pencere hala acik olabilir.
-if (Date.now() - shownAt < 1000) { early = true; await serving; }
-stop = true;
-if (watch) watch.invalidate();
-if (failure) console.error("TV Kumanda: " + failure);
+if (!reopen()) await main();
 Script.complete();

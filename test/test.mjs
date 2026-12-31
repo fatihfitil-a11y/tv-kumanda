@@ -43,7 +43,8 @@ class WV{async loadHTML(h){page=await br.newPage({viewport:{width:390,height:760
   present(){if(mode==='erken')return Promise.resolve();if(mode==='habersiz')return new Promise(()=>{});return new Promise(r=>closeView=()=>{gone=true;r()})}
   async evaluateJavaScript(js,cb){evals++;if(mode==='kayip'){mode='';return new Promise(()=>{})}if(mode==='kopuk'||(gone&&hang))return new Promise(()=>{});const v=await page.evaluate(js=>(0,eval)(js),js);if(v===undefined)throw Error('unsupported type');return v}}
 const AF=Object.getPrototypeOf(async()=>{}).constructor;
-const run=(quiet)=>(gone=false,0)||new AF('WebView','Request','Keychain','Script','Timer','FileManager','module',fs.readFileSync('TV-Kumanda.js','utf8').replace('const QUIET = 40000, OPEN = 900000;',m=>quiet?`const QUIET = ${quiet}, OPEN = ${quiet};`:m))(WV,Req,Keychain,{complete(){}},Timer,FileManager,{filename:SELF});
+let opened=[],scheme='scriptable:///run/Tv%20Kumanda';const Safari={open:u=>opened.push(u)},URLScheme={forRunningScript:()=>{if(!scheme)throw Error('yok');return scheme}};
+const run=(quiet,q={direkt:'1'})=>(gone=false,0)||new AF('WebView','Request','Keychain','Script','Timer','FileManager','module','args','Safari','URLScheme',fs.readFileSync('TV-Kumanda.js','utf8').replace('const QUIET = 40000, OPEN = 900000;',m=>quiet?`const QUIET = ${quiet}, OPEN = ${quiet};`:m))(WV,Req,Keychain,{complete(){}},Timer,FileManager,{filename:SELF},{queryParameters:q},Safari,URLScheme);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let n=0,bad=0;
 const ok=(t,c,x='')=>{n++;if(!c)bad++;console.log(c?'TAMAM':'HATA ',t,c?'':x)};
 const st=()=>page.textContent('#state');
@@ -54,7 +55,7 @@ p=run();await wait(700);
 ok('ilk acilista kurulum ekrani',await page.isVisible('#setup')&&!await page.isVisible('#remote'));
 await page.fill('#ip','8.8.8.8');await page.click('#save');ok('ev agi disi adres ve bos kod reddedilir',await page.isVisible('#ip-err')&&await page.isVisible('#psk-err'));
 await page.fill('#ip','');await page.click('#find');await page.waitForFunction(()=>document.getElementById('ip').value);ok('TV aranip bulunur',await page.inputValue('#ip')===TVIP);
-await page.fill('#psk','0000');await page.click('#save');await wait(400);ok('yanlis kod anlasilir',/kabul etmedi/.test(await page.textContent('#psk-err'))&&!kc.size,await page.textContent('#psk-err'));
+await page.fill('#psk','0000');await page.click('#save');await wait(400);ok('yanlis kod anlasilir',/kabul etmedi/.test(await page.textContent('#psk-err'))&&!kc.has('tv-kumanda'),await page.textContent('#psk-err'));
 await page.fill('#psk',PSK);await page.click('#save');await wait(700);ok('dogru kodla kumanda acilir',await page.isVisible('#remote')&&await st()==='Bağlı: KDL-50W815B',await st());
 ok('giris adi TV den gelir',/Mi Box S/.test(await page.textContent('#inputs')));
 const C=Object.entries({Up:'AAAAAQAAAAEAAAB0Aw==',Down:'AAAAAQAAAAEAAAB1Aw==',Left:'AAAAAQAAAAEAAAA0Aw==',Right:'AAAAAQAAAAEAAAAzAw==',Confirm:'AAAAAQAAAAEAAABlAw==',Return:'RET',Home:'AAAAAQAAAAEAAABgAw==',VolumeUp:'VOLUP',VolumeDown:'AAAAAQAAAAEAAAATAw==',Mute:'AAAAAQAAAAEAAAAUAw==',ChannelUp:'AAAAAQAAAAEAAAAQAw==',ChannelDown:'AAAAAQAAAAEAAAARAw==',Hdmi1:'AAAAAgAAABoAAABaAw==',Hdmi2:'AAAAAgAAABoAAABbAw==',Hdmi3:'AAAAAgAAABoAAABcAw==',Hdmi4:'AAAAAgAAABoAAABdAw=='});
@@ -109,6 +110,14 @@ await page.screenshot({path:'onizleme/calisan.png'});const o=await page.evaluate
 await wait(600);closeView();await p;
 }else{
 kc.set('tv-kumanda',JSON.stringify({ip:TVIP,psk:PSK,model:'KDL-50W815B'}));
+{const A='tv-kumanda-acilis',end=x=>Promise.race([x.then(()=>1),wait(400)]);const normal=async t=>{page=null;const x=run(0,{});await wait(1300);ok(t,!!page&&await page.isVisible('#remote')&&!opened.length);closeView();await x};
+page=null;ok('kisayoldan acilinca hemen biter',await end(run(0,{}))===1&&!page);ok('kendini adresiyle acar',opened.join()==='scriptable:///run/Tv%20Kumanda?direkt=1',opened.join());opened=[];
+p=run();await wait(1300);ok('adresle acilinca kumanda gelir',await page.isVisible('#remote')&&!opened.length&&kc.get(A)==='oldu');closeView();await p;
+ok('sonraki kisayol yine adresle',await end(run(0,{}))===1&&opened.length===1);opened=[];
+await normal('hemen ikinci acilis dogrudan acilir');ok('hemen ikinci acilis vazgecirmez',/^denendi/.test(kc.get(A)));
+kc.set(A,'denendi:'+(Date.now()-60000));await normal('adres ise yaramadiysa eskisi gibi acilir');ok('bu surumde bir daha denemez',kc.get(A)==='olmuyor:'+VER);await normal('sonra da eskisi gibi acilir');
+kc.set(A,'olmuyor:'+(VER-1));ok('yeni surum yeniden dener',await end(run(0,{}))===1&&opened.length===1);opened=[];
+kc.delete(A);scheme='';await normal('adres alinamazsa da acilir');scheme='scriptable:///run?scriptName=Tv%20Kumanda';await end(run(0,{}));ok('eski adres bicimi',opened.join().endsWith('Kumanda&direkt=1'),opened.join());opened=[]}
 mode='habersiz';p=run(4000);await wait(1300);await page.evaluate(()=>{window.requestAnimationFrame=()=>0});ok('kapanma haberi gelmese de biter',await Promise.race([p.then(()=>1),wait(15000)])===1);await page.tap('[data-key=Home]');await wait(2900);ok('once yeniden baglaniyor der',await st()==='Yeniden bağlanıyor',await st());await wait(8500);ok('duran betik nedenini yazar',/^Kumanda durdu.*Kod: \d+\/\d+\/\d+\/\d+\)$/.test(await st()));mode='';
 mode='erken';p=run(1500);await wait(700);await press('[data-key=Home]','AAAAAQAAAAEAAABgAw==');ok('present erken bitse de calisir',await st()==='Bağlı: KDL-50W815B');await wait(2500);ok('ekran acikken durmaz',await Promise.race([p.then(()=>1),wait(50)])!==1);await page.evaluate(()=>{window.requestAnimationFrame=()=>0});ok('erken donuste de kapaninca biter',await Promise.race([p.then(()=>1),wait(4500)])===1);
 mode='';p=run();await wait(1300);
