@@ -138,6 +138,10 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
 .seg .btn{flex:1 1 auto;min-width:var(--size-control);padding-inline:var(--space-8);border-radius:var(--radius-full);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seg .btn[aria-pressed=false]{background:none;color:var(--ink)}
 .sr{position:absolute;width:var(--stroke-1);height:var(--stroke-1);overflow:hidden;clip-path:inset(50%)}
+#name-list{column-gap:var(--space-20)}
+.pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-8)}
+.tick{display:flex;align-items:center;gap:var(--space-8);min-height:var(--size-control);font:400 var(--text-secondary) var(--font)}
+.tick input{width:var(--size-icon);height:var(--size-icon);margin:0;accent-color:var(--accent)}
 /* kutu ekrani */
 #box{--art-dial:var(--art-dial-big);--art-ok:var(--art-ok-big)}
 .vol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center}
@@ -228,8 +232,9 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
     <p class="meta state" id="box-state" role="status"></p>
   </header>
   <section class="pad" id="box-pad" aria-label="Yön tuşları"></section>
-  <section class="two" aria-label="Geri ve sessiz">
+  <section class="three" aria-label="Geri, ana ekran ve sessiz">
     <button class="key" type="button" data-key="Return"><svg viewBox="0 0 24 24"><path d="M9 6l-5 5 5 5M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Geri</button>
+    <button class="key" type="button" data-cmd="boxhome"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
     <button class="key" type="button" data-key="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>Sessiz</button>
   </section>
   <section class="rock vol" aria-label="Ses">
@@ -319,7 +324,7 @@ svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor
   </form>
   <form class="card form" id="names" novalidate hidden>
     <h2>Cihaz adları</h2>
-    <p class="meta">Düğmede görünecek adı yaz. Boş bırakırsan TV'nin verdiği ad kullanılır.</p>
+    <p class="meta">Düğmede görünecek adı yaz. Boş bırakırsan TV'nin verdiği ad kullanılır. Boş girişleri gizlemek için Göster işaretini kaldır.</p>
     <div class="two" id="name-list"></div>
     <div class="actions"><span class="meta" id="name-state" role="status"></span><button class="btn" type="submit">Kaydet</button></div>
   </form>
@@ -343,7 +348,7 @@ function send(m){m.at=Date.now();pending++;queue.push(m)}
 /* Betik cevap vermezse: once bekler, sonra durdugunu nedeniyle yazar. Cevap gelince kendiliginden toparlar.
    Kod: surum / son yoklamadan beri sn / hareketsiz sn / ust uste hata */
 var ver='',heard=0,quietFor=0,fails=0,lost=0;
-function drop(){queue=queue.filter(function(m){return ['key','power','boxpower','tv','play'].indexOf(m.t)<0});pending=queue.length} /* eski tuslar sonradan gitmesin */
+function drop(){queue=queue.filter(function(m){return ['key','power','box','tv','play'].indexOf(m.t)<0});pending=queue.length;boxBusy=0} /* eski tuslar sonradan gitmesin */
 setInterval(function(){
   if(!linked)return;
   var now=Date.now(),busyScript=pending>queue.length&&now-heard<60000;
@@ -373,7 +378,7 @@ function boxName(){var i=sources.filter(function(x){return String(x.port)===acti
 function show(setup){var n=left?'':boxName();if(n)$('box-name').textContent=n;view(setup?'setup':n?'box':'remote');segments()}
 function segments(){
   var list=[{port:'tv',name:'TV'}].concat(sources.filter(boxOf).map(function(i){return{port:String(i.port),name:boxOf(i)}})),key=JSON.stringify(list),many=list.length>1;
-  $('title').classList.toggle('sr',many);
+  $('title').classList.toggle('sr',many);boxPowerLook();
   document.querySelectorAll('.seg').forEach(function(s){
     s.hidden=!many;
     if(s.dataset.list!==key){s.dataset.list=key;s.textContent='';list.forEach(function(i){var b=document.createElement('button');b.type='button';b.className='btn';b.dataset.go=i.port;b.textContent=i.name;s.appendChild(b)})}
@@ -382,7 +387,20 @@ function segments(){
   });
 }
 /* TV: yalnizca ekran degisir, izlenen sey bolunmez. Kutu: TV o girise gecer, uyuyan kutu da boyle uyanabilir. */
-function go(p){if(p==='tv'){left=true;show(false);return}left=false;send({t:'key',key:'Hdmi'+p});if(p===active)show(false)}
+function go(p){
+  if(p==='tv'){left=true;show(false);return}
+  if(Date.now()<boxBusy)return;
+  left=false;if(isAsleep(p))boxDo('on',p);else send({t:'key',key:'Hdmi'+p});
+  if(p===active)show(false);
+}
+/* Kutunun gucu ve ana ekrani: TV menusunde birkac tus surer, o sirada baska tus gonderilmez. */
+var asleep='',boxBusy=0;
+function isAsleep(p){return asleep==='*'||asleep===String(p)}
+function boxDo(what,p){
+  if(Date.now()<boxBusy)return;boxBusy=Date.now()+15000;
+  state({on:'Cihaz açılıyor',off:'Cihaz kapatılıyor',home:'Ana ekran açılıyor'}[what]);send({t:'box',do:what,port:p});
+}
+function boxPowerLook(){var b=document.querySelector('[data-cmd=boxpower]'),on=isAsleep(active);b.classList.toggle('power',!on);b.title=on?'Cihazı aç':'Cihazı kapat';b.setAttribute('aria-label',b.title)}
 $('box-pad').appendChild(document.querySelector('.dial').cloneNode(true));
 $('box').appendChild(document.querySelector('.five').cloneNode(true));
 /* Kaynak kartlari. Simge cihaz adindan secilir. */
@@ -403,7 +421,7 @@ function iconFor(n){n=fold(n);
 var active='';
 function setActive(v){if(v!==undefined){v=String(v||'');if(v!==active)left=false;active=v;if(shown==='remote'||shown==='box')show(false)}document.querySelectorAll('.src[data-src]').forEach(function(b){var on=b.dataset.src===active;b.setAttribute('aria-pressed',String(on));b.lastChild.textContent=b.dataset.sub+(on?', açık':'')})}
 function inputs(list){
-  var box=$('inputs');box.textContent='';sources=list;
+  var box=$('inputs');box.textContent='';list=sources=list.filter(function(i){return !i.hidden});
   function add(icon,name,sub,data){var b=document.createElement('button');b.type='button';b.className='src';b.innerHTML='<svg viewBox="0 0 24 24">'+ICONS[icon]+'</svg>';[['b',name],['small',sub]].forEach(function(x){var e=document.createElement(x[0]);e.textContent=x[1];b.appendChild(e)});b.dataset.sub=sub;for(var k in data)b.dataset[k]=data[k];box.appendChild(b)}
   add('tv','TV','Yayın',{cmd:'tv',src:'tv'});
   list.forEach(function(i){var h='HDMI '+i.port,n=i.name||i.label||'';add(iconFor(n),n||h,n?h:'Giriş',{key:'Hdmi'+i.port,src:i.port})});
@@ -412,7 +430,7 @@ function inputs(list){
 }
 function nameFields(list){
   var box=$('name-list');box.textContent='';
-  list.forEach(function(i){var d=document.createElement('div'),l=document.createElement('label'),f=document.createElement('input');d.className='field';l.className='meta';l.htmlFor=f.id='name'+i.port;l.textContent='HDMI '+i.port;f.className='inp';f.maxLength=20;f.autocomplete='off';f.value=i.name||'';f.placeholder=i.label||(i.port===1?'Örn. Mi Box':'');f.dataset.port=i.port;d.appendChild(l);d.appendChild(f);box.appendChild(d)});
+  list.forEach(function(i){var d=document.createElement('div'),l=document.createElement('label'),f=document.createElement('input'),r=document.createElement('div'),k=document.createElement('label'),c=document.createElement('input');d.className='field';r.className='pick';k.className='tick';c.type='checkbox';c.checked=!i.hidden;c.dataset.show=i.port;c.setAttribute('aria-label','HDMI '+i.port+' göster');k.appendChild(c);k.appendChild(document.createTextNode('Göster'));l.className='meta';l.htmlFor=f.id='name'+i.port;l.textContent='HDMI '+i.port;f.className='inp';f.maxLength=20;f.autocomplete='off';f.value=i.name||'';f.placeholder=i.label||(i.port===1?'Örn. Mi Box':'');f.dataset.port=i.port;r.appendChild(l);r.appendChild(k);d.appendChild(r);d.appendChild(f);box.appendChild(d)});
 }
 function setBusy(v){busy=v;$('save').textContent=v==='save'?'Bağlanıyor':'Bağlan';$('find-state').textContent=v==='find'?'Aranıyor, 30 saniye kadar sürebilir':''}
 /* TV kapaliyken birkac saniyede bir sorar, acilinca yazi kendiliginden duzelir. */
@@ -421,16 +439,17 @@ function watchTv(off){
   clearTimeout(retry);
   if(off)retry=setTimeout(function(){if(document.hidden||pending||!$('setup').hidden)watchTv(true);else send({t:'check',auto:true})},3000);
 }
-var hold=0; /* menu yonlendirmesi ok tuslarina basarken ekranda kalsin */
 function receive(r){
+  if(r.config)asleep=r.config.asleep||'';
+  if('asleep' in r){asleep=r.asleep;boxPowerLook()}
   if(r.config){ver=r.config.version;$('up-state').textContent='Sürüm '+r.config.version+' kurulu.';$('revert').hidden=!r.config.backup;saved=r.config.saved;$('ip').value=r.config.ip||'';$('psk').value='';$('psk').placeholder=saved?'Kayıtlı, değişmeyecekse boş bırak':'';$('cancel').hidden=$('names').hidden=!saved;inputs(r.config.inputs);nameFields(r.config.inputs);show(!saved);if(saved){state('Bağlanıyor');send({t:'check'})}}
   if(r.config)$('apps').hidden=!r.config.apps;
   if('apps' in r)$('apps').hidden=!r.apps;
   if(r.inputs){inputs(r.inputs);if($('setup').hidden||r.t==='names')nameFields(r.inputs)}
   if('now' in r)setActive(r.now);
   if(r.t==='names')$('name-state').textContent=r.error||'Kaydedildi';
-  if(r.hold){hold=Date.now()+20000;setTimeout(function(){if(saved&&!pending&&!document.hidden)send({t:'check'})},20500)}
-  if(r.state){if(r.hold||r.bad||r.off||Date.now()>hold||!/^Bağlı/.test(r.state)){state(r.state,r.bad);if(!r.hold)hold=0}watchTv(r.off)}
+  if(r.t==='box')boxBusy=0;
+  if(r.state){state(r.state,r.bad);watchTv(r.off)}
   if(r.t==='channels')channels(r);
   if(r.t==='update'){upBusy=false;$('up-state').textContent=r.msg;$('up-state').className=r.bad?'err':'meta';if(r.backup)$('revert').hidden=false}
   if(r.t==='play'&&r.uri){playing=r.uri;mark()}
@@ -492,7 +511,16 @@ $('list').onclick=function(e){if(e.target.closest('.more')){more=!more;draw();do
 
 /* Tuslar. Basili tutunca tekrar eder, onceki komut bitmeden yenisi gitmez. */
 var timer=null,skip=false;
-function fire(b){send(b.dataset.cmd?{t:b.dataset.cmd}:{t:'key',key:b.dataset.key})}
+function fire(b){
+  var c=b.dataset.cmd,k=b.dataset.key,m;
+  if(c==='boxpower')return boxDo(isAsleep(active)?'on':'off',active);
+  if(c==='boxhome')return boxDo('home',active);
+  if(Date.now()<boxBusy)return;
+  if(b.dataset.src&&isAsleep(b.dataset.src)&&sources.some(function(i){return String(i.port)===b.dataset.src&&boxOf(i)}))return go(b.dataset.src);
+  m=c?{t:c}:{t:'key',key:k};
+  if(asleep&&shown==='box'&&k&&!/^(Volume|Mute)/.test(k)){m.awake=true;asleep='';boxPowerLook()} /* kutuda geziniyor, demek ki acik */
+  send(m);
+}
 function stop(){clearTimeout(timer);timer=null}
 function again(b){timer=setTimeout(function(){if(!pending)fire(b);again(b)},180)}
 document.addEventListener('pointerdown',function(e){
@@ -520,7 +548,7 @@ $('revert').onclick=function(){up(true)};
 
 /* Ayarlar */
 $('open').onclick=$('box-open').onclick=function(){$('name-state').textContent='';err('ip');err('psk');err('form');show(true)};
-$('names').onsubmit=function(e){e.preventDefault();var n={};document.querySelectorAll('#name-list input').forEach(function(f){n[f.dataset.port]=f.value.trim()});$('name-state').textContent='Kaydediliyor';send({t:'names',names:n})};
+$('names').onsubmit=function(e){e.preventDefault();var n={},h={};document.querySelectorAll('#name-list .inp').forEach(function(f){n[f.dataset.port]=f.value.trim()});document.querySelectorAll('#name-list [data-show]').forEach(function(c){h[c.dataset.show]=!c.checked});$('name-state').textContent='Kaydediliyor';send({t:'names',names:n,hidden:h})};
 $('name-list').oninput=function(){$('name-state').textContent=''};
 $('cancel').onclick=function(){show(false)};
 var okIp=function(){
@@ -549,7 +577,7 @@ else if(window.__demo){var ornek=[{port:1,label:'Mi Box'},{port:2,label:'Chromec
 </html>
 `;
 
-const VERSION = 14;
+const VERSION = 15;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -623,7 +651,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), version: VERSION, backup: hasBackup(), apps: hasApps() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: (cfg && cfg.asleep) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
@@ -637,7 +665,7 @@ async function powerState(c, timeout) {
 }
 // HDMI adlari: once kullanicinin yazdigi (name), yoksa TV'nin verdigi (label). TV adi ya girisin
 // etiketinde ya da HDMI uzerinden kendini tanitan cihazin (cec) satirinda durur.
-const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "" }));
+const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "", hidden: !!(cfg && cfg.hidden && cfg.hidden[i.port]) }));
 let inputsRead = false;
 async function readInputs(c) {
   try {
@@ -654,9 +682,10 @@ async function readInputs(c) {
   } catch (e) {}
 }
 function saveNames(m) {
-  const names = {};
-  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; }
+  const names = {}, hidden = {};
+  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; if ((m.hidden || {})[n]) hidden[n] = true; }
   cfg.names = names;
+  cfg.hidden = hidden;
   store();
   return { t: "names", inputs: inputList() };
 }
@@ -686,15 +715,46 @@ async function check(auto) {
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
-// Kutuyu TV acik kalarak kapatmanin tek tusla kodu yok. TV'nin Sync Menu'su (Cihaz Kontrolu) kapatabiliyor.
-async function boxPower() {
-  await ircc(cfg, "SyncMenu");
-  return { hold: true, state: "TV'de açılan menüden Cihaz Kontrolü'nü, sonra Kapat'ı seç." };
+// Kutuyu yoneten tek tus kodu yok, TV'nin Sync Menu'su kullanilir. Sira kullanicinin TV'sinden (31.12.2026):
+// Sync Menu: Cihaz Secimi, Cihaz Kontrolu... Cihaz Kontrolu: Home (Menu), Secenekler, Icerik Listesi, Ses, Gucu Kapat.
+const BOX_MENU = { home: 0, off: 4 };
+async function boxMenu(down) {
+  const steps = [["SyncMenu", 0], ["Down", 1500], ["Confirm", 350]];
+  for (let n = 0; n < down; n++) steps.push(["Down", n ? 350 : 1200]);
+  steps.push(["Confirm", down ? 350 : 1200]);
+  for (const [key, before] of steps) {
+    if (before) await pause(before);
+    if (stop) return;
+    await ircc(cfg, key);
+  }
+}
+// Uyuyan kutu ayni girise yeniden basinca uyanmiyor. Once yayina gecip sonra cihazin kendisini secmek
+// TV'ye "bu cihaza gec" komutunu yeniden gonderttirir.
+async function boxOn(port) {
+  if (await source() !== "tv") { await ircc(cfg, "Tv"); await pause(2000); }
+  let uri = "";
+  try {
+    const all = (await rest(cfg, "avContent", "getCurrentExternalInputsStatus"))[0] || [];
+    uri = (all.map(i => i.uri || "").find(u => /^extInput:cec\?/.test(u) && new RegExp("[?&]port=" + port + "(&|$)").test(u))) || "";
+  } catch (e) { if (e.kind !== "api") throw e; }
+  try { if (!uri) throw new TvError("api"); await rest(cfg, "avContent", "setPlayContent", [{ uri }]); }
+  catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "Hdmi" + port); }
+}
+// asleep: kapali bilinen kutunun girisi, "*" hepsi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
+function setAsleep(v) { if ((cfg.asleep || "") !== v) { cfg.asleep = v; store(); } return v; }
+async function box(m) {
+  const port = String(m.port);
+  if (!/^[1-4]$/.test(port)) return { t: "box" };
+  if (m.do === "on") { await boxOn(port); return { t: "box", now: port, asleep: setAsleep(port), state: "Açma komutu gönderildi, birkaç saniye sürebilir" }; }
+  const now = await source();
+  if (now && now !== port) return { t: "box", now, state: connected(cfg) }; // menu baska cihaza giderdi
+  await boxMenu(BOX_MENU[m.do === "off" ? "off" : "home"]);
+  return m.do === "off" ? { t: "box", asleep: setAsleep(port), state: "Kapatma komutu gönderildi" } : { t: "box", state: connected(cfg) };
 }
 async function power() {
   let p = null;
   try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
-  if (p === "active") { await ircc(cfg, "PowerOff"); return { state: "TV kapatılıyor" }; }
+  if (p === "active") { await ircc(cfg, "PowerOff"); return { asleep: setAsleep("*"), state: "TV kapatılıyor" }; }
   if (!p) { await ircc(cfg, "Power"); return { state: "Güç komutu gönderildi" }; }
   try { await rest(cfg, "system", "setPowerStatus", [{ status: true }]); }
   catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "TvPower"); }
@@ -713,7 +773,7 @@ async function connect(m) {
   }
   c.model = info[0] && info[0].model;
   await readCodes(c);
-  if (cfg && cfg.names) c.names = cfg.names;
+  for (const k of ["names", "hidden", "asleep"]) if (cfg && cfg[k]) c[k] = cfg[k];
   await readInputs(c);
   cfg = c;
   store();
@@ -868,12 +928,12 @@ async function handle(m) {
     if (!cfg) return {};
     if (m.t === "names") return saveNames(m);
     if (m.t === "check") return await check(m.auto);
-    if (m.t === "boxpower") return await boxPower();
+    if (m.t === "box") return await box(m);
     if (m.t === "power") return await power();
     if (m.t === "tv") return await toTv();
     if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
     if (m.t === "play") return await play(m);
-    if (m.t === "key") { await ircc(cfg, m.key); const h = /^Hdmi(\d)$/.exec(m.key); return { state: connected(cfg), ...(h ? { now: h[1] } : {}) }; }
+    if (m.t === "key") { if (m.awake) setAsleep(""); await ircc(cfg, m.key); const h = /^Hdmi(\d)$/.exec(m.key); return { state: connected(cfg), ...(h ? { now: h[1] } : {}) }; }
     return {};
   } catch (e) { return { t: m.t, ...explain(e), ...(m.t === "save" ? { error: "Bağlanılamadı: " + e.message } : {}) }; }
 }

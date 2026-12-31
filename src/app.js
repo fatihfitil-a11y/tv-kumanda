@@ -7,7 +7,7 @@
 
 const HTML = String.raw`@@HTML@@`;
 
-const VERSION = 14;
+const VERSION = 15;
 const REPO = "fatihfitil-a11y/tv-kumanda", FILE = "TV-Kumanda.js";
 const KC = "tv-kumanda";
 const IRCC_NS = "urn:schemas-sony-com:service:IRCC:1";
@@ -81,7 +81,7 @@ async function ircc(c, key) {
 }
 
 function store() { if (cfg) Keychain.set(KC, JSON.stringify(cfg)); }
-const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), version: VERSION, backup: hasBackup(), apps: hasApps() });
+const pageConfig = () => ({ saved: !!cfg, ip: cfg ? cfg.ip : "", inputs: inputList(), asleep: (cfg && cfg.asleep) || "", version: VERSION, backup: hasBackup(), apps: hasApps() });
 const connected = c => "Bağlı: " + (c.model || c.ip);
 function explain(e) {
   if (e.kind === "net") return { state: NO_ANSWER, bad: true, off: true };
@@ -95,7 +95,7 @@ async function powerState(c, timeout) {
 }
 // HDMI adlari: once kullanicinin yazdigi (name), yoksa TV'nin verdigi (label). TV adi ya girisin
 // etiketinde ya da HDMI uzerinden kendini tanitan cihazin (cec) satirinda durur.
-const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "" }));
+const inputList = () => ((cfg && cfg.inputs) || HDMI).map(i => ({ port: i.port, label: i.label || "", name: (cfg && cfg.names && cfg.names[i.port]) || "", hidden: !!(cfg && cfg.hidden && cfg.hidden[i.port]) }));
 let inputsRead = false;
 async function readInputs(c) {
   try {
@@ -112,9 +112,10 @@ async function readInputs(c) {
   } catch (e) {}
 }
 function saveNames(m) {
-  const names = {};
-  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; }
+  const names = {}, hidden = {};
+  for (const n of [1, 2, 3, 4]) { const v = String((m.names || {})[n] || "").trim().slice(0, 20); if (v) names[n] = v; if ((m.hidden || {})[n]) hidden[n] = true; }
   cfg.names = names;
+  cfg.hidden = hidden;
   store();
   return { t: "names", inputs: inputList() };
 }
@@ -144,15 +145,46 @@ async function check(auto) {
   } catch (e) { return e.kind === "api" ? { state: connected(cfg) } : explain(e); }
 }
 
-// Kutuyu TV acik kalarak kapatmanin tek tusla kodu yok. TV'nin Sync Menu'su (Cihaz Kontrolu) kapatabiliyor.
-async function boxPower() {
-  await ircc(cfg, "SyncMenu");
-  return { hold: true, state: "TV'de açılan menüden Cihaz Kontrolü'nü, sonra Kapat'ı seç." };
+// Kutuyu yoneten tek tus kodu yok, TV'nin Sync Menu'su kullanilir. Sira kullanicinin TV'sinden (31.12.2026):
+// Sync Menu: Cihaz Secimi, Cihaz Kontrolu... Cihaz Kontrolu: Home (Menu), Secenekler, Icerik Listesi, Ses, Gucu Kapat.
+const BOX_MENU = { home: 0, off: 4 };
+async function boxMenu(down) {
+  const steps = [["SyncMenu", 0], ["Down", 1500], ["Confirm", 350]];
+  for (let n = 0; n < down; n++) steps.push(["Down", n ? 350 : 1200]);
+  steps.push(["Confirm", down ? 350 : 1200]);
+  for (const [key, before] of steps) {
+    if (before) await pause(before);
+    if (stop) return;
+    await ircc(cfg, key);
+  }
+}
+// Uyuyan kutu ayni girise yeniden basinca uyanmiyor. Once yayina gecip sonra cihazin kendisini secmek
+// TV'ye "bu cihaza gec" komutunu yeniden gonderttirir.
+async function boxOn(port) {
+  if (await source() !== "tv") { await ircc(cfg, "Tv"); await pause(2000); }
+  let uri = "";
+  try {
+    const all = (await rest(cfg, "avContent", "getCurrentExternalInputsStatus"))[0] || [];
+    uri = (all.map(i => i.uri || "").find(u => /^extInput:cec\?/.test(u) && new RegExp("[?&]port=" + port + "(&|$)").test(u))) || "";
+  } catch (e) { if (e.kind !== "api") throw e; }
+  try { if (!uri) throw new TvError("api"); await rest(cfg, "avContent", "setPlayContent", [{ uri }]); }
+  catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "Hdmi" + port); }
+}
+// asleep: kapali bilinen kutunun girisi, "*" hepsi. TV kutunun durumunu soylemiyor, son yapilan is hatirlanir.
+function setAsleep(v) { if ((cfg.asleep || "") !== v) { cfg.asleep = v; store(); } return v; }
+async function box(m) {
+  const port = String(m.port);
+  if (!/^[1-4]$/.test(port)) return { t: "box" };
+  if (m.do === "on") { await boxOn(port); return { t: "box", now: port, asleep: setAsleep(port), state: "Açma komutu gönderildi, birkaç saniye sürebilir" }; }
+  const now = await source();
+  if (now && now !== port) return { t: "box", now, state: connected(cfg) }; // menu baska cihaza giderdi
+  await boxMenu(BOX_MENU[m.do === "off" ? "off" : "home"]);
+  return m.do === "off" ? { t: "box", asleep: setAsleep(port), state: "Kapatma komutu gönderildi" } : { t: "box", state: connected(cfg) };
 }
 async function power() {
   let p = null;
   try { p = await powerState(cfg); } catch (e) { if (e.kind !== "api") throw e; }
-  if (p === "active") { await ircc(cfg, "PowerOff"); return { state: "TV kapatılıyor" }; }
+  if (p === "active") { await ircc(cfg, "PowerOff"); return { asleep: setAsleep("*"), state: "TV kapatılıyor" }; }
   if (!p) { await ircc(cfg, "Power"); return { state: "Güç komutu gönderildi" }; }
   try { await rest(cfg, "system", "setPowerStatus", [{ status: true }]); }
   catch (e) { if (e.kind !== "api") throw e; await ircc(cfg, "TvPower"); }
@@ -171,7 +203,7 @@ async function connect(m) {
   }
   c.model = info[0] && info[0].model;
   await readCodes(c);
-  if (cfg && cfg.names) c.names = cfg.names;
+  for (const k of ["names", "hidden", "asleep"]) if (cfg && cfg[k]) c[k] = cfg[k];
   await readInputs(c);
   cfg = c;
   store();
@@ -326,12 +358,12 @@ async function handle(m) {
     if (!cfg) return {};
     if (m.t === "names") return saveNames(m);
     if (m.t === "check") return await check(m.auto);
-    if (m.t === "boxpower") return await boxPower();
+    if (m.t === "box") return await box(m);
     if (m.t === "power") return await power();
     if (m.t === "tv") return await toTv();
     if (m.t === "channels") return { t: "channels", ...(await channels(m.fresh)) };
     if (m.t === "play") return await play(m);
-    if (m.t === "key") { await ircc(cfg, m.key); const h = /^Hdmi(\d)$/.exec(m.key); return { state: connected(cfg), ...(h ? { now: h[1] } : {}) }; }
+    if (m.t === "key") { if (m.awake) setAsleep(""); await ircc(cfg, m.key); const h = /^Hdmi(\d)$/.exec(m.key); return { state: connected(cfg), ...(h ? { now: h[1] } : {}) }; }
     return {};
   } catch (e) { return { t: m.t, ...explain(e), ...(m.t === "save" ? { error: "Bağlanılamadı: " + e.message } : {}) }; }
 }
